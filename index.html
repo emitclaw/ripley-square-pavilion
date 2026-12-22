@@ -1,0 +1,1804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ripley Square Pavilion Proposal — Marceline, Missouri (3D Walkthrough)</title>
+  <style>
+    :root {
+      --bg: #0e151d;
+      --panel: rgba(16, 23, 33, 0.88);
+      --panel-solid: #151e2b;
+      --border: rgba(255, 255, 255, 0.16);
+      --text: #f3f6fb;
+      --muted: #a6b7cd;
+      --accent: #eab354;
+      --accent-strong: #ffd07b;
+      --accent-bg: rgba(234, 179, 84, 0.24);
+      --depot-green: #2d5a47;
+      --target-size: 28px;
+      color-scheme: dark;
+    }
+    @media (pointer: coarse) {
+      :root { --target-size: 44px; }
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      block-size: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow-wrap: break-word;
+    }
+    h1, h2, h3 { text-wrap: balance; margin: 0; }
+    p, li { text-wrap: pretty; margin: 0; }
+    :where(a, code) { overflow-wrap: anywhere; }
+    :where(button, select, input:not([type="checkbox"], [type="radio"]), label:has(input[type="checkbox"])) {
+      min-block-size: var(--target-size);
+      min-inline-size: var(--target-size);
+    }
+
+    .visually-hidden {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+    }
+    canvas {
+      display: block;
+      inline-size: 100%;
+      block-size: 100%;
+      touch-action: none;
+      cursor: grab;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Overlay shell — pointer-events: none so canvas receives all drags! */
+    #app {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: grid;
+      grid-template-rows: auto auto 1fr auto;
+      pointer-events: none;
+    }
+
+    .top-bar {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.55rem 1rem;
+      padding: max(0.6rem, env(safe-area-inset-top, 0px))
+               max(0.9rem, env(safe-area-inset-right, 0px))
+               0.6rem
+               max(0.9rem, env(safe-area-inset-left, 0px));
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-block-end: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 0.12rem;
+      min-inline-size: 0;
+    }
+    .brand h1 {
+      font-size: clamp(0.95rem, 1.8vw, 1.15rem);
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      color: var(--text);
+    }
+    .brand p {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+    }
+    :where(.toolbar > :not(button, input, select, textarea, a, [role="button"], label)) {
+      min-inline-size: 0;
+    }
+    .tool-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.3rem;
+    }
+    .group-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-inline-end: 0.15rem;
+    }
+    [role="separator"] {
+      inline-size: 0;
+      block-size: 1.35rem;
+      border-inline-start: 1px solid var(--border);
+      margin-inline: 0.15rem;
+    }
+
+    button {
+      appearance: none;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 0.32rem 0.68rem;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+    }
+    @media (hover: hover) {
+      button:hover {
+        background: rgba(255, 255, 255, 0.14);
+        border-color: rgba(255, 255, 255, 0.3);
+      }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      button {
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      }
+    }
+    button:focus-visible {
+      outline: 2px solid var(--accent-strong);
+      outline-offset: 2px;
+    }
+    button[aria-pressed="true"] {
+      background: var(--accent-bg);
+      color: var(--accent-strong);
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+    @media (forced-colors: active) {
+      button[aria-pressed="true"] {
+        background: Highlight;
+        color: HighlightText;
+        border-color: ButtonText;
+      }
+    }
+
+    #hud-hint {
+      justify-self: center;
+      align-self: start;
+      margin-block-start: 0.4rem;
+      background: rgba(14, 21, 31, 0.84);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.3rem 0.9rem;
+      font-size: 0.76rem;
+      color: var(--accent-strong);
+      pointer-events: none;
+      text-align: center;
+      max-inline-size: 94vw;
+    }
+
+    .bottom-bar {
+      pointer-events: auto;
+      justify-self: stretch;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem 0.85rem;
+      padding: 0.55rem
+               max(0.9rem, env(safe-area-inset-right, 0px))
+               max(0.6rem, env(safe-area-inset-bottom, 0px))
+               max(0.9rem, env(safe-area-inset-left, 0px));
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-block-start: 1px solid var(--border);
+    }
+
+    /* 3D Floating Landmark Labels */
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .tag-3d {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      background: rgba(14, 21, 30, 0.84);
+      border: 1px solid rgba(234, 179, 84, 0.48);
+      color: #f7f9fc;
+      padding: 0.22rem 0.52rem;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+    }
+    .tag-3d small {
+      display: block;
+      font-size: 0.63rem;
+      font-weight: 500;
+      color: var(--accent-strong);
+    }
+
+    /* Mobile / On-Screen Walk Pad */
+    #walk-pad {
+      position: fixed;
+      inset-block-end: 5.2rem;
+      inset-inline-start: 1rem;
+      z-index: 12;
+      display: none;
+      grid-template-columns: repeat(3, 44px);
+      grid-template-rows: repeat(2, 44px);
+      gap: 5px;
+      pointer-events: none;
+    }
+    #walk-pad.visible {
+      display: grid;
+    }
+    #walk-pad button {
+      padding: 0;
+      font-size: 1.05rem;
+      pointer-events: auto;
+      background: rgba(16, 23, 33, 0.88);
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+  <div id="labels-layer" aria-hidden="true"></div>
+  <p role="status" class="visually-hidden" id="live-status"></p>
+
+  <div id="walk-pad" role="group" aria-label="Walking movement controls">
+    <span></span>
+    <button type="button" id="pad-fwd" aria-label="Walk forward" title="Walk forward">▲</button>
+    <span></span>
+    <button type="button" id="pad-left" aria-label="Step left" title="Step left">◀</button>
+    <button type="button" id="pad-back" aria-label="Walk backward" title="Walk backward">▼</button>
+    <button type="button" id="pad-right" aria-label="Step right" title="Step right">▶</button>
+  </div>
+
+  <div id="app">
+    <header class="top-bar">
+      <div class="brand">
+        <h1>Ripley Square Pavilion Proposal — Marceline, MO</h1>
+        <p>50′×50′ Clear-Span Flat-Floor Pavilion • 10′ Eaves • 1′8″ Clerestory • Standing-Seam Metal Roof</p>
+      </div>
+
+      <div class="toolbar" role="toolbar" focusgroup="toolbar wrap" aria-label="Camera modes and viewpoints" aria-controls="canvas-wrap">
+        <div class="tool-group" role="group" aria-label="Navigation mode">
+          <span class="group-label">Mode:</span>
+          <button type="button" id="mode-orbit" aria-pressed="true" title="Free 3D orbit, zoom, and pan">3D Orbit</button>
+          <button type="button" id="mode-walk" aria-pressed="false" title="Walk around at eye level">Walk Around</button>
+        </div>
+        <span role="separator" aria-orientation="vertical"></span>
+        <div class="tool-group" role="group" aria-label="Jump to viewpoint">
+          <span class="group-label">Jump:</span>
+          <button type="button" id="view-mainst" title="Google Street View angle from Main Street U.S.A.">Main St View</button>
+          <button type="button" id="view-inside" title="Eye-level view standing inside the 50-foot pavilion">Inside Pavilion</button>
+          <button type="button" id="view-statue" title="View from the circular plaza reserved for the future Walt Disney statue">Statue Circle</button>
+          <button type="button" id="view-loco" title="View looking across Ripley Square from Santa Fe Engine #2546">By Engine #2546</button>
+          <button type="button" id="view-aerial" title="High bird's-eye overview of Ripley Square">Aerial Map</button>
+        </div>
+      </div>
+    </header>
+
+    <div id="hud-hint">Drag anywhere to orbit • Scroll/pinch to zoom • Right-drag to pan • Switch to Walk Around above</div>
+
+    <div></div>
+
+    <footer class="bottom-bar">
+      <div class="toolbar" role="toolbar" focusgroup="toolbar wrap" aria-label="Pavilion interior, lighting, and label toggles" aria-controls="canvas-wrap">
+        <div class="tool-group" role="group" aria-label="Pavilion interior setup">
+          <span class="group-label">Interior:</span>
+          <button type="button" id="setup-picnic" aria-pressed="true" title="Show movable park picnic tables">Picnic Tables</button>
+          <button type="button" id="setup-empty" aria-pressed="false" title="Show completely open flat concrete floor">Empty</button>
+          <button type="button" id="setup-chairs" aria-pressed="false" title="Show concentric ceremony and concert event chairs">Event Chairs</button>
+          <button type="button" id="setup-tree" aria-pressed="false" title="Show Marceline City Christmas Tree in center stanchion">Christmas Tree</button>
+        </div>
+        <span role="separator" aria-orientation="vertical"></span>
+        <div class="tool-group" role="group" aria-label="Time of day lighting">
+          <span class="group-label">Lighting:</span>
+          <button type="button" id="light-day" aria-pressed="true" title="Daytime sunlight in Ripley Square">Day</button>
+          <button type="button" id="light-night" aria-pressed="false" title="Nighttime interior ceiling lights and outer perimeter eave lights">Night</button>
+        </div>
+        <span role="separator" aria-orientation="vertical"></span>
+        <div class="tool-group" role="group" aria-label="Landmark labels">
+          <button type="button" id="tog-labels" aria-pressed="true" title="Toggle floating 3D landmark labels">Labels</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // Roving-tabindex fallback where native focusgroup is unavailable
+    if (!('focusGroup' in HTMLElement.prototype)) {
+      document.querySelectorAll('[role="toolbar"]').forEach((bar) => {
+        const items = Array.from(bar.querySelectorAll('button'));
+        if (!items.length) return;
+        items.forEach((b, i) => { b.tabIndex = i === 0 ? 0 : -1; });
+        bar.addEventListener('focusin', ({ target }) => {
+          if (items.includes(target)) {
+            items.forEach((b) => { b.tabIndex = b === target ? 0 : -1; });
+          }
+        });
+        bar.addEventListener('keydown', (e) => {
+          const idx = items.indexOf(document.activeElement);
+          if (idx === -1) return;
+          const rtl = getComputedStyle(bar).direction === 'rtl';
+          let next = -1;
+          if (e.key === 'ArrowRight') next = (idx + (rtl ? -1 : 1) + items.length) % items.length;
+          else if (e.key === 'ArrowLeft') next = (idx + (rtl ? 1 : -1) + items.length) % items.length;
+          else if (e.key === 'Home') next = 0;
+          else if (e.key === 'End') next = items.length - 1;
+          if (next !== -1) {
+            e.preventDefault();
+            items[next].focus();
+          }
+        });
+      });
+    }
+
+    // =========================================================================
+    // 1. SCALE & RENDERER SETUP (1 FT = 0.3048 m, Origin (0,0,0) = Pavilion Center)
+    //    -X = West (Main Street U.S.A.), +X = East (Concession, Pond, BNSF Mainline)
+    //    -Z = North (E. Ritchie Ave),    +Z = South (Depot / Walt Disney Museum)
+    // =========================================================================
+    const FT = 0.3048;
+    const wrap = document.getElementById('canvas-wrap');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    wrap.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const SKY_DAY = new THREE.Color(0x9ec7eb);
+    const SKY_NIGHT = new THREE.Color(0x0b1324);
+    scene.background = SKY_DAY.clone();
+    scene.fog = new THREE.FogExp2(0x9ec7eb, 0.0022);
+
+    const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.15, 650);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.maxPolarAngle = Math.PI * 0.492; // keep above ground plane
+    controls.minDistance = 1.2;
+    controls.maxDistance = 240;
+
+    // =========================================================================
+    // 2. PROCEDURAL TEXTURES (Wood Ceiling, Standing-Seam Metal, Red Brick, Concrete, Grass)
+    // =========================================================================
+    function makeWoodCeilingTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#d49b5e';
+      ctx.fillRect(0, 0, 512, 512);
+      const planks = 16;
+      const ph = 512 / planks;
+      for (let i = 0; i < planks; i++) {
+        const shade = (i * 37) % 26 - 13;
+        ctx.fillStyle = `rgb(${212 + shade}, ${156 + Math.round(shade * 0.7)}, ${94 + Math.round(shade * 0.5)})`;
+        ctx.fillRect(0, i * ph, 512, ph - 2);
+        ctx.fillStyle = 'rgba(65, 38, 15, 0.55)';
+        ctx.fillRect(0, (i + 1) * ph - 2, 512, 2);
+        // Subtle grain streaks
+        ctx.fillStyle = 'rgba(95, 55, 22, 0.12)';
+        for (let g = 0; g < 6; g++) {
+          ctx.fillRect(((i * 83 + g * 97) % 450), i * ph + 4 + (g * 4) % (ph - 8), 90, 2);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 3);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function makeBrickTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#8b5a4e';
+      ctx.fillRect(0, 0, 256, 256);
+      const rows = 16, cols = 8;
+      const rh = 256 / rows, cw = 256 / cols;
+      for (let r = 0; r < rows; r++) {
+        const off = (r % 2) * (cw / 2);
+        for (let k = -1; k <= cols; k++) {
+          const v = ((r * 19 + k * 31) & 15) - 8;
+          ctx.fillStyle = `rgb(${156 + v}, ${82 + v}, ${72 + v})`;
+          ctx.fillRect(k * cw + off + 1.5, r * rh + 1.5, cw - 3, rh - 3);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(6, 48);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function makeGrassTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#537a3b';
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 4500; i++) {
+        const x = (i * 73) % 512;
+        const y = (i * 137 + Math.floor(i / 7) * 19) % 512;
+        const d = (i % 21) - 10;
+        ctx.fillStyle = `rgb(${81 + d}, ${122 + d}, ${56 + Math.round(d * 0.6)})`;
+        ctx.fillRect(x, y, 4, 4);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(28, 28);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function makeConcreteTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#d7d5ce';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 1800; i++) {
+        const x = (i * 53) % 256;
+        const y = (i * 97) % 256;
+        const v = 205 + (i % 22);
+        ctx.fillStyle = `rgb(${v},${v - 2},${v - 7})`;
+        ctx.fillRect(x, y, 3, 3);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(8, 8);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const mats = {
+      grass: new THREE.MeshStandardMaterial({ map: makeGrassTexture(), roughness: 0.94 }),
+      concrete: new THREE.MeshStandardMaterial({ map: makeConcreteTexture(), roughness: 0.85 }),
+      pavilionSlab: new THREE.MeshStandardMaterial({ color: 0xdedbd2, roughness: 0.78 }),
+      brickWalk: new THREE.MeshStandardMaterial({ map: makeBrickTexture(), roughness: 0.88 }),
+      asphalt: new THREE.MeshStandardMaterial({ color: 0x3b3e44, roughness: 0.92 }),
+      paintLine: new THREE.MeshBasicMaterial({ color: 0xe6e6e0 }),
+      steelFrame: new THREE.MeshStandardMaterial({ color: 0x202825, roughness: 0.42, metalness: 0.58 }),
+      metalRoof: new THREE.MeshStandardMaterial({ color: 0x28473b, roughness: 0.36, metalness: 0.48 }),
+      metalSeam: new THREE.MeshStandardMaterial({ color: 0x1f382e, roughness: 0.34, metalness: 0.52 }),
+      woodCeiling: new THREE.MeshStandardMaterial({ map: makeWoodCeilingTexture(), roughness: 0.65, side: THREE.DoubleSide }),
+      gutter: new THREE.MeshStandardMaterial({ color: 0x1a221f, roughness: 0.4, metalness: 0.55 }),
+      brassPlate: new THREE.MeshStandardMaterial({ color: 0xb08d44, roughness: 0.35, metalness: 0.75 }),
+      benchIron: new THREE.MeshStandardMaterial({ color: 0x1c2023, roughness: 0.5, metalness: 0.6 }),
+      planterWhite: new THREE.MeshStandardMaterial({ color: 0xefefe9, roughness: 0.75 }),
+      soil: new THREE.MeshStandardMaterial({ color: 0x453224, roughness: 0.95 }),
+      trunk: new THREE.MeshStandardMaterial({ color: 0x4e3e31, roughness: 0.92 }),
+      foliage1: new THREE.MeshStandardMaterial({ color: 0x446d34, roughness: 0.86 }),
+      foliage2: new THREE.MeshStandardMaterial({ color: 0x527d3c, roughness: 0.86 }),
+      cabooseRed: new THREE.MeshStandardMaterial({ color: 0xa92a24, roughness: 0.52, metalness: 0.2 }),
+      santaFeYellow: new THREE.MeshStandardMaterial({ color: 0xe4b43c, roughness: 0.45 }),
+      locoBlack: new THREE.MeshStandardMaterial({ color: 0x1b1d20, roughness: 0.38, metalness: 0.65 }),
+      locoSilver: new THREE.MeshStandardMaterial({ color: 0x8b9098, roughness: 0.35, metalness: 0.72 }),
+      concessionTan: new THREE.MeshStandardMaterial({ color: 0xc2b399, roughness: 0.84 }),
+      concessionRoof: new THREE.MeshStandardMaterial({ color: 0x5b4c3e, roughness: 0.78 }),
+      granite: new THREE.MeshStandardMaterial({ color: 0x8d9298, roughness: 0.6 }),
+      pondWater: new THREE.MeshStandardMaterial({ color: 0x1f556e, roughness: 0.18, metalness: 0.25 }),
+      picnicWood: new THREE.MeshStandardMaterial({ color: 0x9b7044, roughness: 0.74 }),
+      galvSteel: new THREE.MeshStandardMaterial({ color: 0x9fa6ad, roughness: 0.38, metalness: 0.7 }),
+      chairSeat: new THREE.MeshStandardMaterial({ color: 0x2a3b34, roughness: 0.6 }),
+      bulbDay: new THREE.MeshStandardMaterial({ color: 0xd9d5c8, emissive: 0x000000 }),
+      bulbNight: new THREE.MeshStandardMaterial({ color: 0xfff0cc, emissive: 0xffc66d, emissiveIntensity: 2.4 }),
+      streetWindow: new THREE.MeshStandardMaterial({ color: 0x3b4a59, roughness: 0.3, emissive: 0x000000 }),
+      depotBrick: new THREE.MeshStandardMaterial({ color: 0x914539, roughness: 0.85 }),
+      storeBrick1: new THREE.MeshStandardMaterial({ color: 0x8d493c, roughness: 0.85 }),
+      storeBrick2: new THREE.MeshStandardMaterial({ color: 0xa78f73, roughness: 0.85 }),
+      storeBrick3: new THREE.MeshStandardMaterial({ color: 0x76433b, roughness: 0.85 }),
+      railBallast: new THREE.MeshStandardMaterial({ color: 0x6f6c66, roughness: 0.95 })
+    };
+
+    // Helper primitives
+    function addBox(parent, w, h, d, x, y, z, mat, cast = true, receive = true) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      m.castShadow = cast;
+      m.receiveShadow = receive;
+      parent.add(m);
+      return m;
+    }
+
+    function addWalkSegment(parent, x1, z1, x2, z2, width, yTop = 0.036, mat = mats.concrete) {
+      const dx = x2 - x1, dz = z2 - z1;
+      const len = Math.hypot(dx, dz);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, yTop, len), mat);
+      mesh.position.set((x1 + x2) / 2, yTop / 2, (z1 + z2) / 2);
+      mesh.rotation.y = Math.atan2(dx, dz);
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+      return mesh;
+    }
+
+    function addStrut(parent, p1, p2, w, h, mat) {
+      const dir = new THREE.Vector3().subVectors(p2, p1);
+      const len = dir.length();
+      const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, len), mat);
+      mesh.position.copy(mid);
+      mesh.lookAt(p2);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+      return mesh;
+    }
+
+    // =========================================================================
+    // 3. LIGHTING (DAYLIGHT & NIGHTTIME INTERIOR + PERIMETER EDGE LEDs)
+    // =========================================================================
+    const hemiLight = new THREE.HemisphereLight(0xdbeeff, 0x5c7347, 0.85);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff6e5, 2.05);
+    sunLight.position.set(-55, 68, 42);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 5;
+    sunLight.shadow.camera.far = 220;
+    const dShadow = 75;
+    sunLight.shadow.camera.left = -dShadow;
+    sunLight.shadow.camera.right = dShadow;
+    sunLight.shadow.camera.top = dShadow;
+    sunLight.shadow.camera.bottom = -dShadow;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    // Daytime concrete-slab bounce light under pavilion roof so stained wood ceiling & clear-span steel rafters read clearly
+    const dayCeilingBounce = new THREE.PointLight(0xfff1dc, 9, 24, 1.2);
+    dayCeilingBounce.position.set(0, 7.5 * FT, 0);
+    scene.add(dayCeilingBounce);
+
+    const nightLightsGroup = new THREE.Group();
+    nightLightsGroup.visible = false;
+    scene.add(nightLightsGroup);
+    const bulbMeshes = [];
+
+    // =========================================================================
+    // 4. RIPLEY SQUARE LAWN, STREETS, SIDEWALKS & FUTURE STATUE CIRCULAR PLAZA
+    // =========================================================================
+    const parkGroup = new THREE.Group();
+    scene.add(parkGroup);
+
+    // Expansive green grass park lawn & seamless distant ground horizon
+    const lawn = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), mats.grass);
+    lawn.rotation.x = -Math.PI / 2;
+    lawn.position.set(0, 0, 0);
+    lawn.receiveShadow = true;
+    parkGroup.add(lawn);
+
+    // Main Street U.S.A. (West border: brick walk X = -153..-142.5 ft, roadway X = -220..-153 ft)
+    addWalkSegment(parkGroup, -147.75 * FT, -195 * FT, -147.75 * FT, 195 * FT, 10.5 * FT, 0.045, mats.brickWalk);
+    addWalkSegment(parkGroup, -153.2 * FT, -195 * FT, -153.2 * FT, 195 * FT, 0.6 * FT, 0.055, mats.concrete); // curb
+    addBox(parkGroup, 68 * FT, 0.04, 390 * FT, -187 * FT, -0.015, 0, mats.asphalt, false, true);
+    // Diagonal parking stripes along Main Street east curb (seen in Street View screenshot!)
+    for (let zFt = -140; zFt <= 130; zFt += 11) {
+      const stripe = new THREE.Mesh(new THREE.PlaneGeometry(17 * FT, 0.35 * FT), mats.paintLine);
+      stripe.rotation.x = -Math.PI / 2;
+      stripe.rotation.z = -0.52;
+      stripe.position.set(-161 * FT, 0.01, zFt * FT);
+      parkGroup.add(stripe);
+    }
+
+    // North (E. Ritchie Ave) & South cross streets + perimeter park sidewalks
+    addWalkSegment(parkGroup, -142.5 * FT, -153 * FT, 325 * FT, -153 * FT, 5 * FT, 0.036); // North walk
+    addBox(parkGroup, 545 * FT, 0.04, 42 * FT, 55 * FT, -0.015, -178 * FT, mats.asphalt, false, true);
+    addWalkSegment(parkGroup, -142.5 * FT, 139 * FT, 278 * FT, 139 * FT, 5 * FT, 0.036); // South walk
+    addBox(parkGroup, 545 * FT, 0.04, 46 * FT, 55 * FT, -0.015, 166 * FT, mats.asphalt, false, true);
+    addWalkSegment(parkGroup, 278 * FT, -153 * FT, 278 * FT, 139 * FT, 5 * FT, 0.036); // East park walk
+
+    // BNSF / Santa Fe Double-Track Transcon Mainline along East edge (X = +350..+366 ft)
+    addBox(parkGroup, 34 * FT, 0.14, 410 * FT, 356 * FT, 0.07, 0, mats.railBallast, false, true);
+    for (const tx of [350 * FT, 362 * FT]) {
+      addBox(parkGroup, 0.15, 0.12, 410 * FT, tx - 0.72, 0.18, 0, mats.locoSilver, false, true);
+      addBox(parkGroup, 0.15, 0.12, 410 * FT, tx + 0.72, 0.18, 0, mats.locoSilver, false, true);
+    }
+
+    // ---- ALL 6 RADIATING SIDEWALKS INTO THE 50'x50' PAVILION ----
+    // 1. NW Diagonal 5'-0" Sidewalk (to Main St & Ritchie intersection)
+    addWalkSegment(parkGroup, -17 * FT, -17 * FT, -142.5 * FT, -153 * FT, 5 * FT);
+    // 2. NE Diagonal 5'-0" Sidewalk (past Santa Fe Caboose & old gazebo pad)
+    addWalkSegment(parkGroup, 17 * FT, -17 * FT, 120 * FT, -153 * FT, 5 * FT);
+    // 3. ESE 4'-0" Sidewalk (to Concession / Restroom building porch)
+    addWalkSegment(parkGroup, 24 * FT, 7 * FT, 91 * FT, 26 * FT, 4 * FT);
+    // 4. South 4'-0" Sidewalk (straight to South perimeter walk, with mid-lawn bench pad)
+    addWalkSegment(parkGroup, 2 * FT, 24 * FT, 2.5 * FT, 139 * FT, 4 * FT);
+    addBox(parkGroup, 10 * FT, 0.037, 13 * FT, 2.5 * FT, 0.0185, 76 * FT, mats.concrete, false, true);
+    // 5. SW Diagonal 5'-0" Sidewalk (to Main St & South intersection)
+    addWalkSegment(parkGroup, -17 * FT, 17 * FT, -142.5 * FT, 139 * FT, 5 * FT);
+
+    // 6. WEST SHORT SIDEWALK + CIRCULAR FUTURE WALT DISNEY STATUE PLAZA + CONNECTING WALK TO PAVILION!
+    const STATUE_X = -86 * FT;
+    const STATUE_Z = -4.5 * FT;
+    const STATUE_OUTER_R = 11.5 * FT; // 23' outer diameter circular walkway
+    const STATUE_INNER_R = 6.2 * FT;  // 12.4' inner landscaped circle (reserved for future Walt Disney bronze statue)
+    // Short sidewalk from Main Street brick walk into the circular walkway
+    addWalkSegment(parkGroup, -142.5 * FT, STATUE_Z, STATUE_X - STATUE_OUTER_R + 0.3, STATUE_Z, 4.8 * FT, 0.038);
+    // Circular concrete walkway ring around the future statue spot
+    const ringShape = new THREE.Shape();
+    ringShape.absarc(0, 0, STATUE_OUTER_R, 0, Math.PI * 2, false);
+    const ringHole = new THREE.Path();
+    ringHole.absarc(0, 0, STATUE_INNER_R, 0, Math.PI * 2, true);
+    ringShape.holes.push(ringHole);
+    const ringGeo = new THREE.ExtrudeGeometry(ringShape, { depth: 0.04, bevelEnabled: false, curveSegments: 48 });
+    const ringMesh = new THREE.Mesh(ringGeo, mats.concrete);
+    ringMesh.rotation.x = -Math.PI / 2;
+    ringMesh.position.set(STATUE_X, 0.001, STATUE_Z);
+    ringMesh.receiveShadow = true;
+    parkGroup.add(ringMesh);
+    // Subtle brick trim curb around inner reserved statue garden circle (no statue placed yet!)
+    const trimShape = new THREE.Shape();
+    trimShape.absarc(0, 0, STATUE_INNER_R + 0.14, 0, Math.PI * 2, false);
+    const trimHole = new THREE.Path();
+    trimHole.absarc(0, 0, STATUE_INNER_R - 0.14, 0, Math.PI * 2, true);
+    trimShape.holes.push(trimHole);
+    const trimMesh = new THREE.Mesh(new THREE.ExtrudeGeometry(trimShape, { depth: 0.07, bevelEnabled: false, curveSegments: 40 }), mats.brickWalk);
+    trimMesh.rotation.x = -Math.PI / 2;
+    trimMesh.position.set(STATUE_X, 0.002, STATUE_Z);
+    parkGroup.add(trimMesh);
+    // New connecting sidewalk from backside (East) of the statue circle straight into the Pavilion's West face!
+    addWalkSegment(parkGroup, STATUE_X + STATUE_OUTER_R - 0.3, STATUE_Z, -24.5 * FT, STATUE_Z, 5 * FT, 0.038);
+
+    // Veterans Memorial & Flagpole Walk (seen left of center in Google Street View!)
+    addWalkSegment(parkGroup, -142.5 * FT, -36 * FT, -95 * FT, -36 * FT, 4 * FT);
+    addBox(parkGroup, 14 * FT, 0.04, 14 * FT, -95 * FT, 0.02, -36 * FT, mats.concrete, false, true);
+    // Secondary NW corner monument pad & spur walk (far left in Street View!)
+    addWalkSegment(parkGroup, -124 * FT, -72 * FT, -101 * FT, -95 * FT, 4 * FT);
+    addBox(parkGroup, 13 * FT, 0.04, 13 * FT, -125 * FT, 0.02, -72 * FT, mats.concrete, false, true);
+    addBox(parkGroup, 4.2 * FT, 5.2 * FT, 6.2 * FT, -126 * FT, 2.6 * FT, -72 * FT, mats.concrete);
+
+    // =========================================================================
+    // 5. THE 50'-0" x 50'-0" CLEAR-SPAN MARCELINE PAVILION (AT FOUNTAIN CENTER 0,0)
+    //    - Flat 0'-0" ground-level octagonal concrete slab (no raised stage)
+    //    - 8 outer steel columns (10'-0" eaves), ZERO interior pillars, ZERO railings
+    //    - Two-tier octagonal standing-seam metal roof w/ 1'-8" clerestory opening
+    //    - Warm wood-finish interior ceiling + clear-span dark steel hip rafters
+    // =========================================================================
+    const pavilionGroup = new THREE.Group();
+    scene.add(pavilionGroup);
+
+    // Octagon vertex helper: flat faces aligned with W (-X), NW, N (-Z), NE, E (+X), SE, S (+Z), SW
+    function octPt(radiusToCorner, i, y = 0) {
+      const theta = Math.PI / 8 + ((i % 8) * Math.PI) / 4;
+      return new THREE.Vector3(radiusToCorner * Math.sin(theta), y, radiusToCorner * Math.cos(theta));
+    }
+
+    const APOTHEM_SLAB = 25.0 * FT; // 50'-0" across flats!
+    const R_SLAB = APOTHEM_SLAB / Math.cos(Math.PI / 8); // 27.06 ft to corners
+    const R_COL = 25.85 * FT; // 8 outer columns inset cleanly inside slab corners
+    const H_SLAB = 0.042;     // flat ground-level slab flush with approaching sidewalks
+    const H_EAVE = 10.0 * FT; // 10'-0" outer column / beam height per architectural drawing
+
+    const R_LOW_EAVE = 28.4 * FT; // 1'-6"+ roof overhang past columns
+    const Y_LOW_EAVE = 9.85 * FT;
+
+    const APOTHEM_INNER = ((21 + 4 / 12) / 2) * FT; // 21'-4" inner clerestory ring per drawing
+    const R_INNER = APOTHEM_INNER / Math.cos(Math.PI / 8);
+    const Y_INNER_LOW = 15.15 * FT;
+
+    const CLERESTORY_GAP = (1 + 8 / 12) * FT; // exact 1'-8" opening between upper/lower roof!
+    const Y_INNER_HIGH = Y_INNER_LOW + CLERESTORY_GAP; // 16'-10"
+    const R_UP_EAVE = R_INNER + 1.85 * FT; // upper roof overhang shielding clerestory
+    const Y_UP_EAVE = Y_INNER_HIGH - 0.22 * FT;
+    const Y_PEAK = 20.6 * FT;
+
+    // 5a. Flat 50'x50' Octagonal Concrete Slab + Scored Control Joints + Center Stanchion Cap
+    const slabShape = new THREE.Shape();
+    for (let i = 0; i < 8; i++) {
+      const p = octPt(R_SLAB, i);
+      if (i === 0) slabShape.moveTo(p.x, p.z);
+      else slabShape.lineTo(p.x, p.z);
+    }
+    slabShape.closePath();
+    const slabGeo = new THREE.ExtrudeGeometry(slabShape, { depth: H_SLAB, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.01, bevelSegments: 1 });
+    const slabMesh = new THREE.Mesh(slabGeo, mats.pavilionSlab);
+    slabMesh.rotation.x = Math.PI / 2;
+    slabMesh.position.y = H_SLAB;
+    slabMesh.receiveShadow = true;
+    pavilionGroup.add(slabMesh);
+
+    // Center brass stanchion socket cover (holds Christmas tree, lectern, or maypole)
+    const stanchionCap = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.012, 20), mats.brassPlate);
+    stanchionCap.position.set(0, H_SLAB + 0.004, 0);
+    pavilionGroup.add(stanchionCap);
+
+    // 5b. 8 Outer HSS Steel Columns (NO interior pillars, NO perimeter railings!)
+    const COL_W = (8 / 12) * FT; // 8"x8" engineered clear-span HSS steel columns
+    for (let i = 0; i < 8; i++) {
+      const cPos = octPt(R_COL, i, 0);
+      const colAngle = Math.PI / 8 + (i * Math.PI) / 4;
+
+      // Column shaft
+      const col = new THREE.Mesh(new THREE.BoxGeometry(COL_W, H_EAVE, COL_W), mats.steelFrame);
+      col.position.set(cPos.x, H_SLAB + H_EAVE / 2, cPos.z);
+      col.rotation.y = colAngle;
+      col.castShadow = true;
+      col.receiveShadow = true;
+      pavilionGroup.add(col);
+
+      // Baseplate collar
+      const base = new THREE.Mesh(new THREE.BoxGeometry(COL_W * 1.45, 0.05, COL_W * 1.45), mats.steelFrame);
+      base.position.set(cPos.x, H_SLAB + 0.025, cPos.z);
+      base.rotation.y = colAngle;
+      pavilionGroup.add(base);
+
+      // Railroad-roundhouse style diagonal steel knee brace pointing inward toward center rafter
+      const kneeStart = octPt(R_COL - 0.05, i, H_EAVE - 2.1 * FT);
+      const kneeEnd = octPt(R_COL - 2.1 * FT, i, H_EAVE + 0.45 * FT);
+      addStrut(pavilionGroup, kneeStart, kneeEnd, 0.1, 0.12, mats.steelFrame);
+
+      // Perimeter eave steel ring beam to next column + subtle decorative railroad ladder frieze
+      const pA = octPt(R_COL, i, H_EAVE);
+      const pB = octPt(R_COL, i + 1, H_EAVE);
+      addStrut(pavilionGroup, pA, pB, 0.16, 0.24, mats.steelFrame);
+      const pALow = octPt(R_COL, i, H_EAVE - 0.9 * FT);
+      const pBLow = octPt(R_COL, i + 1, H_EAVE - 0.9 * FT);
+      addStrut(pavilionGroup, pALow, pBLow, 0.07, 0.07, mats.steelFrame);
+      // Decorative vertical pickets in top 10" eave valance (high overhead at 9'1"–10'0", completely open below!)
+      for (let k = 1; k < 14; k++) {
+        const t = k / 14;
+        const px = THREE.MathUtils.lerp(pA.x, pB.x, t);
+        const pz = THREE.MathUtils.lerp(pA.z, pB.z, t);
+        addBox(pavilionGroup, 0.035, 0.9 * FT, 0.035, px, H_EAVE - 0.45 * FT, pz, mats.steelFrame, false, false);
+      }
+    }
+
+    // 5c. Clear-Span Steel Hip Rafters + Inner Octagonal Compression Ring + 1'-8" Clerestory Frame
+    const apexFramePt = new THREE.Vector3(0, Y_PEAK - 0.1, 0);
+    for (let i = 0; i < 8; i++) {
+      // Main clear-span steel box hip rafter from outer column top to inner compression ring (NO floor post!)
+      const outerTop = octPt(R_LOW_EAVE - 0.2, i, Y_LOW_EAVE + 0.04);
+      const innerLow = octPt(R_INNER, i, Y_INNER_LOW - 0.06);
+      addStrut(pavilionGroup, outerTop, innerLow, 0.16, 0.28, mats.steelFrame);
+
+      // Mid-span steel purlin ring between adjacent hip rafters
+      const midA = new THREE.Vector3().lerpVectors(outerTop, innerLow, 0.52);
+      const outerTopNext = octPt(R_LOW_EAVE - 0.2, i + 1, Y_LOW_EAVE + 0.04);
+      const innerLowNext = octPt(R_INNER, i + 1, Y_INNER_LOW - 0.06);
+      const midB = new THREE.Vector3().lerpVectors(outerTopNext, innerLowNext, 0.52);
+      addStrut(pavilionGroup, midA, midB, 0.11, 0.16, mats.steelFrame);
+
+      // Inner 21'-4" octagonal steel compression ring beam (holds the upper tier without center columns!)
+      addStrut(pavilionGroup, innerLow, innerLowNext, 0.2, 0.3, mats.steelFrame);
+
+      // 1'-8" Clerestory vertical steel stub post & upper clerestory ring beam
+      const stubH = CLERESTORY_GAP + 0.12;
+      addBox(pavilionGroup, 0.15, stubH, 0.15, innerLow.x, Y_INNER_LOW + CLERESTORY_GAP / 2, innerLow.z, mats.steelFrame);
+      const innerHigh = octPt(R_INNER, i, Y_INNER_HIGH);
+      const innerHighNext = octPt(R_INNER, i + 1, Y_INNER_HIGH);
+      addStrut(pavilionGroup, innerHigh, innerHighNext, 0.16, 0.22, mats.steelFrame);
+
+      // Upper tier radial steel rafters meeting at center octagonal hub
+      const upEave = octPt(R_UP_EAVE - 0.15, i, Y_UP_EAVE + 0.03);
+      addStrut(pavilionGroup, upEave, apexFramePt, 0.13, 0.2, mats.steelFrame);
+    }
+
+    // 5d. Custom Two-Tier Octagonal Roof Builder (Wood Interior Ceiling + Standing-Seam Metal Exterior + Gutters)
+    function buildOctagonalRoofTier(rOuter, yOuter, rInner, yInner, thickness, addGutter) {
+      const topPos = [], topUV = [];
+      const botPos = [], botUV = [];
+
+      for (let i = 0; i < 8; i++) {
+        const o1 = octPt(rOuter, i, yOuter);
+        const o2 = octPt(rOuter, i + 1, yOuter);
+        const n1 = rInner > 0.01 ? octPt(rInner, i, yInner) : new THREE.Vector3(0, yInner, 0);
+        const n2 = rInner > 0.01 ? octPt(rInner, i + 1, yInner) : new THREE.Vector3(0, yInner, 0);
+
+        // Top metal exterior triangles (offset up by thickness)
+        if (rInner > 0.01) {
+          topPos.push(
+            o1.x, o1.y + thickness, o1.z,  o2.x, o2.y + thickness, o2.z,  n2.x, n2.y + thickness, n2.z,
+            o1.x, o1.y + thickness, o1.z,  n2.x, n2.y + thickness, n2.z,  n1.x, n1.y + thickness, n1.z
+          );
+          topUV.push(0, 0, 1, 0, 0.8, 1, 0, 0, 0.8, 1, 0.2, 1);
+          // Wood ceiling underside (oriented downward)
+          botPos.push(
+            o1.x, o1.y, o1.z,  n2.x, n2.y, n2.z,  o2.x, o2.y, o2.z,
+            o1.x, o1.y, o1.z,  n1.x, n1.y, n1.z,  n2.x, n2.y, n2.z
+          );
+          botUV.push(0, 0, 0.8, 1, 1, 0, 0, 0, 0.2, 1, 0.8, 1);
+        } else {
+          topPos.push(o1.x, o1.y + thickness, o1.z,  o2.x, o2.y + thickness, o2.z,  0, yInner + thickness, 0);
+          topUV.push(0, 0, 1, 0, 0.5, 1);
+          botPos.push(o1.x, o1.y, o1.z,  0, yInner, 0,  o2.x, o2.y, o2.z);
+          botUV.push(0, 0, 0.5, 1, 1, 0);
+        }
+
+        // Raised 3D Standing-Seam Metal Ribs down every roof facet!
+        const seamCount = rInner > 0.01 ? 11 : 7;
+        for (let s = 0; s <= seamCount; s++) {
+          const t = s / seamCount;
+          const sStart = new THREE.Vector3().lerpVectors(o1, o2, t);
+          const sEnd = new THREE.Vector3().lerpVectors(n1, n2, t);
+          sStart.y += thickness + 0.022;
+          sEnd.y += thickness + 0.022;
+          addStrut(pavilionGroup, sStart, sEnd, 0.035, 0.042, mats.metalSeam);
+        }
+
+        // Eave fascia & lower-roof box gutter (per architectural drawing!)
+        const g1 = octPt(rOuter + 0.06, i, yOuter + thickness * 0.5);
+        const g2 = octPt(rOuter + 0.06, i + 1, yOuter + thickness * 0.5);
+        addStrut(pavilionGroup, g1, g2, 0.14, addGutter ? 0.2 : 0.14, mats.gutter);
+      }
+
+      const topGeo = new THREE.BufferGeometry();
+      topGeo.setAttribute('position', new THREE.Float32BufferAttribute(topPos, 3));
+      topGeo.setAttribute('uv', new THREE.Float32BufferAttribute(topUV, 2));
+      topGeo.computeVertexNormals();
+      const topMesh = new THREE.Mesh(topGeo, mats.metalRoof);
+      topMesh.castShadow = true;
+      topMesh.receiveShadow = true;
+      pavilionGroup.add(topMesh);
+
+      const botGeo = new THREE.BufferGeometry();
+      botGeo.setAttribute('position', new THREE.Float32BufferAttribute(botPos, 3));
+      botGeo.setAttribute('uv', new THREE.Float32BufferAttribute(botUV, 2));
+      botGeo.computeVertexNormals();
+      const botMesh = new THREE.Mesh(botGeo, mats.woodCeiling);
+      botMesh.receiveShadow = true;
+      pavilionGroup.add(botMesh);
+    }
+
+    // Build Lower Roof Tier + Upper Clerestory Roof Tier
+    buildOctagonalRoofTier(R_LOW_EAVE, Y_LOW_EAVE, R_INNER - 0.12, Y_INNER_LOW, 0.09, true);
+    buildOctagonalRoofTier(R_UP_EAVE, Y_UP_EAVE, 0, Y_PEAK, 0.08, false);
+
+    // Heritage railroad cupola finial at peak
+    const finialBase = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.22, 8), mats.gutter);
+    finialBase.position.set(0, Y_PEAK + 0.15, 0);
+    pavilionGroup.add(finialBase);
+    const finialSpire = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.65, 8), mats.gutter);
+    finialSpire.position.set(0, Y_PEAK + 0.55, 0);
+    pavilionGroup.add(finialSpire);
+
+    // 5e. Pavilion Interior Fixtures + Outer Edge Soffit Lights (Glow at Night!)
+    function addDepotPendant(x, y, z) {
+      const fg = new THREE.Group();
+      fg.position.set(x, y, z);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.42, 8), mats.steelFrame);
+      rod.position.y = 0.21;
+      fg.add(rod);
+      const shade = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.16, 16, 1, true), mats.steelFrame);
+      shade.position.y = 0.02;
+      fg.add(shade);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), mats.bulbDay);
+      bulb.position.y = -0.02;
+      fg.add(bulb);
+      bulbMeshes.push(bulb);
+      pavilionGroup.add(fg);
+    }
+
+    // 8 interior railroad-depot pendant lights around inner ring + 1 center peak pendant
+    for (let i = 0; i < 8; i++) {
+      const lp = octPt(R_INNER * 0.96, i, Y_INNER_LOW - 1.35 * FT);
+      addDepotPendant(lp.x, lp.y, lp.z);
+    }
+    addDepotPendant(0, Y_PEAK - 2.2 * FT, 0);
+
+    // Interior night illumination point lights (warm golden interior floor & wood ceiling wash)
+    const interiorCenterLight = new THREE.PointLight(0xffcf87, 38, 28, 1.35);
+    interiorCenterLight.position.set(0, 14.5 * FT, 0);
+    nightLightsGroup.add(interiorCenterLight);
+
+    const interiorUpperLight = new THREE.PointLight(0xffd89c, 22, 18, 1.3);
+    interiorUpperLight.position.set(0, 18.2 * FT, 0);
+    nightLightsGroup.add(interiorUpperLight);
+
+    // 24 Outer Edge Eave LED Lights + Warm Linear Edge Bars all around the 8 outer eaves!
+    for (let i = 0; i < 8; i++) {
+      const e1 = octPt(R_LOW_EAVE - 0.35 * FT, i, Y_LOW_EAVE - 0.05);
+      const e2 = octPt(R_LOW_EAVE - 0.35 * FT, i + 1, Y_LOW_EAVE - 0.05);
+      // Warm architectural LED linear bar under each of the 8 outer eaves
+      const edgeBar = addStrut(pavilionGroup,
+        new THREE.Vector3().lerpVectors(e1, e2, 0.12),
+        new THREE.Vector3().lerpVectors(e1, e2, 0.88),
+        0.075, 0.055, mats.bulbDay
+      );
+      edgeBar.castShadow = false;
+      bulbMeshes.push(edgeBar);
+      for (const t of [0.22, 0.5, 0.78]) {
+        const ep = new THREE.Vector3().lerpVectors(e1, e2, t);
+        const puck = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), mats.bulbDay);
+        puck.position.copy(ep);
+        pavilionGroup.add(puck);
+        bulbMeshes.push(puck);
+      }
+      // Edge PointLight centered on each of the 8 outer sides so the perimeter & walks glow at night!
+      const midEdge = new THREE.Vector3().lerpVectors(e1, e2, 0.5);
+      const edgePtLight = new THREE.PointLight(0xffd290, 16, 18, 1.4);
+      edgePtLight.position.set(midEdge.x * 1.04, Y_LOW_EAVE - 0.3, midEdge.z * 1.04);
+      nightLightsGroup.add(edgePtLight);
+    }
+
+    // =========================================================================
+    // 6. THE 4 TOGGLEABLE PAVILION INTERIOR SETUPS
+    //    ('picnic' | 'empty' | 'chairs' | 'tree')
+    // =========================================================================
+    const setupGroups = {
+      empty: new THREE.Group(),
+      picnic: new THREE.Group(),
+      chairs: new THREE.Group(),
+      tree: new THREE.Group()
+    };
+    Object.values(setupGroups).forEach((g) => {
+      g.visible = false;
+      pavilionGroup.add(g);
+    });
+    setupGroups.picnic.visible = true;
+
+    // 6a. Picnic Tables Mode (8 movable commercial 8-ft park picnic tables)
+    function addPicnicTable(parent, x, z, rotY) {
+      const tg = new THREE.Group();
+      tg.position.set(x, H_SLAB, z);
+      tg.rotation.y = rotY;
+      const tLen = 8 * FT;
+      // Wood plank tabletop (2.5 ft wide at 30" height)
+      for (let p = -2; p <= 2; p++) {
+        addBox(tg, 0.14, 0.04, tLen, p * 0.155, 0.76, 0, mats.picnicWood);
+      }
+      // Two side benches (18" height)
+      for (const side of [-1, 1]) {
+        addBox(tg, 0.25, 0.04, tLen, side * 0.72, 0.46, 0, mats.picnicWood);
+      }
+      // Galvanized tubular steel frame legs
+      for (const lz of [-0.9, 0.9]) {
+        addBox(tg, 1.62, 0.045, 0.045, 0, 0.43, lz, mats.galvSteel);
+        addStrut(tg, new THREE.Vector3(-0.62, 0.02, lz), new THREE.Vector3(-0.35, 0.74, lz), 0.045, 0.045, mats.galvSteel);
+        addStrut(tg, new THREE.Vector3(0.62, 0.02, lz), new THREE.Vector3(0.35, 0.74, lz), 0.045, 0.045, mats.galvSteel);
+      }
+      parent.add(tg);
+    }
+
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3 + Math.PI / 6;
+      addPicnicTable(setupGroups.picnic, Math.cos(a) * 14.2 * FT, Math.sin(a) * 14.2 * FT, -a + Math.PI / 2);
+    }
+    addPicnicTable(setupGroups.picnic, -4.5 * FT, 0, 0);
+    addPicnicTable(setupGroups.picnic, 4.5 * FT, 0, 0);
+
+    // 6b. Event Chairs Mode (~200 concentric ceremony/concert chairs + center presenter lectern)
+    {
+      // Wooden speaker lectern near center facing West/Main St & surrounding audience
+      addBox(setupGroups.chairs, 0.65, 1.12, 0.55, 1.8 * FT, H_SLAB + 0.56, 0, mats.picnicWood);
+      addBox(setupGroups.chairs, 0.75, 0.05, 0.65, 1.75 * FT, H_SLAB + 1.14, 0, mats.picnicWood);
+
+      const seatGeo = new THREE.BoxGeometry(0.44, 0.04, 0.42);
+      const backGeo = new THREE.BoxGeometry(0.44, 0.34, 0.035);
+      const legLGeo = new THREE.BoxGeometry(0.035, 0.44, 0.40);
+      const chairsData = [];
+      const rowRadii = [10.5 * FT, 13.7 * FT, 16.9 * FT, 20.1 * FT, 23.0 * FT];
+      for (const r of rowRadii) {
+        const count = Math.floor((2 * Math.PI * r) / 0.62);
+        for (let c = 0; c < count; c++) {
+          const ang = (c / count) * Math.PI * 2;
+          const aisleDist = Math.abs(Math.sin(ang * 2)) * r;
+          if (aisleDist < 0.72) continue;
+          chairsData.push({ x: Math.cos(ang) * r, z: Math.sin(ang) * r, ang });
+        }
+      }
+      const seatInst = new THREE.InstancedMesh(seatGeo, mats.chairSeat, chairsData.length);
+      const backInst = new THREE.InstancedMesh(backGeo, mats.chairSeat, chairsData.length);
+      const legLInst = new THREE.InstancedMesh(legLGeo, mats.steelFrame, chairsData.length);
+      const legRInst = new THREE.InstancedMesh(legLGeo, mats.steelFrame, chairsData.length);
+      seatInst.castShadow = true; backInst.castShadow = true;
+      const dummy = new THREE.Object3D();
+      chairsData.forEach((ch, idx) => {
+        const lookAng = Math.atan2(-ch.x, -ch.z);
+        const rx = Math.cos(lookAng), rz = -Math.sin(lookAng);
+        dummy.position.set(ch.x, H_SLAB + 0.44, ch.z);
+        dummy.rotation.set(0, lookAng, 0);
+        dummy.updateMatrix();
+        seatInst.setMatrixAt(idx, dummy.matrix);
+
+        dummy.position.set(ch.x - Math.sin(lookAng) * 0.19, H_SLAB + 0.68, ch.z - Math.cos(lookAng) * 0.19);
+        dummy.updateMatrix();
+        backInst.setMatrixAt(idx, dummy.matrix);
+
+        dummy.position.set(ch.x - rx * 0.19, H_SLAB + 0.22, ch.z - rz * 0.19);
+        dummy.updateMatrix();
+        legLInst.setMatrixAt(idx, dummy.matrix);
+
+        dummy.position.set(ch.x + rx * 0.19, H_SLAB + 0.22, ch.z + rz * 0.19);
+        dummy.updateMatrix();
+        legRInst.setMatrixAt(idx, dummy.matrix);
+      });
+      setupGroups.chairs.add(seatInst, backInst, legLInst, legRInst);
+    }
+
+    // 6c. City Christmas Tree Mode (16-ft Marceline City Christmas Tree in center stanchion!)
+    {
+      const treeG = setupGroups.tree;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 1.2, 12), mats.trunk);
+      pole.position.set(0, H_SLAB + 0.6, 0);
+      treeG.add(pole);
+
+      const pineMat = new THREE.MeshStandardMaterial({ color: 0x1e5631, roughness: 0.8 });
+      const tiers = [
+        { y: 1.45, r: 1.85, h: 1.65 },
+        { y: 2.35, r: 1.48, h: 1.5 },
+        { y: 3.15, r: 1.12, h: 1.35 },
+        { y: 3.88, r: 0.78, h: 1.15 },
+        { y: 4.48, r: 0.45, h: 0.9 }
+      ];
+      const ornColors = [0xd9383a, 0xf2c14e, 0x3b8ea5, 0xfff3b0];
+      tiers.forEach((tr, ti) => {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(tr.r, tr.h, 18), pineMat);
+        cone.position.set(0, H_SLAB + tr.y, 0);
+        cone.castShadow = true;
+        treeG.add(cone);
+
+        // Glowing Christmas ornaments & fairy lights spiraling around each tier
+        const count = 14 - ti * 2;
+        for (let k = 0; k < count; k++) {
+          const a = (k / count) * Math.PI * 2 + ti * 0.5;
+          const col = ornColors[(k + ti) % ornColors.length];
+          const ornMat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.3, roughness: 0.25 });
+          const orn = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), ornMat);
+          const rr = tr.r * 0.82;
+          orn.position.set(Math.cos(a) * rr, H_SLAB + tr.y - tr.h * 0.22 + (k % 3) * 0.14, Math.sin(a) * rr);
+          treeG.add(orn);
+        }
+      });
+
+      // Glowing Gold Star Topper + Warm Tree Glow Light
+      const starMat = new THREE.MeshStandardMaterial({ color: 0xffdf6b, emissive: 0xffc83d, emissiveIntensity: 2.2 });
+      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), starMat);
+      star.position.set(0, H_SLAB + 5.05, 0);
+      treeG.add(star);
+      const treeGlow = new THREE.PointLight(0xffd27a, 18, 12, 1.4);
+      treeGlow.position.set(0, H_SLAB + 3.2, 0);
+      treeG.add(treeGlow);
+    }
+
+    // =========================================================================
+    // 7. RIPLEY SQUARE LANDMARKS, STREETSCAPE & TREES (EXACT SATELLITE POSITIONS)
+    // =========================================================================
+
+    // 7a. Park Benches, White Square Planters, Trash Cans & Vintage Main Street Streetlamps
+    function addParkBench(x, z, rotY) {
+      const bg = new THREE.Group();
+      bg.position.set(x, 0.02, z);
+      bg.rotation.y = rotY;
+      addBox(bg, 1.85, 0.05, 0.46, 0, 0.45, 0, mats.benchIron);
+      addBox(bg, 1.85, 0.44, 0.05, 0, 0.7, -0.21, mats.benchIron);
+      for (const lx of [-0.78, 0, 0.78]) {
+        addBox(bg, 0.06, 0.45, 0.46, lx, 0.225, 0, mats.benchIron);
+        addBox(bg, 0.05, 0.22, 0.48, lx, 0.56, 0, mats.benchIron);
+      }
+      parkGroup.add(bg);
+    }
+
+    function addWhitePlanter(x, z) {
+      const pg = new THREE.Group();
+      pg.position.set(x, 0.02, z);
+      addBox(pg, 0.78, 0.56, 0.78, 0, 0.28, 0, mats.planterWhite);
+      addBox(pg, 0.66, 0.05, 0.66, 0, 0.55, 0, mats.soil, false, true);
+      const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 1), mats.foliage2);
+      bush.position.set(0, 0.66, 0);
+      pg.add(bush);
+      parkGroup.add(pg);
+    }
+
+    function addVintageStreetlamp(x, z) {
+      const lg = new THREE.Group();
+      lg.position.set(x, 0.04, z);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 0.65, 10), mats.benchIron);
+      base.position.y = 0.325;
+      lg.add(base);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.095, 3.3, 10), mats.benchIron);
+      post.position.y = 2.15;
+      post.castShadow = true;
+      lg.add(post);
+      const globe = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 1), mats.bulbDay);
+      globe.position.y = 3.95;
+      lg.add(globe);
+      bulbMeshes.push(globe);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.22, 8), mats.benchIron);
+      cap.position.y = 4.18;
+      lg.add(cap);
+      parkGroup.add(lg);
+
+      const lampLight = new THREE.PointLight(0xffcf82, 12, 18, 1.5);
+      lampLight.position.set(x, 3.95, z);
+      nightLightsGroup.add(lampLight);
+    }
+
+    // Main Street frontage benches, planters & lamps (matching Dave's Street View screenshot!)
+    addParkBench(-141.5 * FT, -14.5 * FT, -Math.PI / 2); // Center bench right next to short statue sidewalk!
+    addParkBench(-141.5 * FT, -56 * FT, -Math.PI / 2);   // Left bench
+    addParkBench(-141.5 * FT, 28 * FT, -Math.PI / 2);    // Right bench
+    addParkBench(-141.5 * FT, 78 * FT, -Math.PI / 2);
+    addParkBench(-141.5 * FT, -104 * FT, -Math.PI / 2);
+
+    addWhitePlanter(-141.2 * FT, -31 * FT); // Left white square planter in Street View
+    addWhitePlanter(-141.2 * FT, 14 * FT);  // Right white square planter in Street View
+    addWhitePlanter(-141.2 * FT, 54 * FT);
+    addWhitePlanter(-141.2 * FT, -82 * FT);
+
+    // Trash receptacle along Main St walk
+    const trash = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.25, 0.86, 12), mats.benchIron);
+    trash.position.set(-141.5 * FT, 0.45, 20.5 * FT);
+    parkGroup.add(trash);
+
+    for (const lz of [-130, -48, 38, 118]) {
+      addVintageStreetlamp(-149.5 * FT, lz * FT);
+    }
+
+    // 7b. Veterans Stone Memorial & Tall Flagpole at (-95 ft, -36 ft)
+    {
+      const mx = -95 * FT, mz = -36 * FT;
+      addBox(parkGroup, 0.9, 0.25, 1.5, mx, 0.14, mz, mats.granite);
+      addBox(parkGroup, 0.55, 1.45, 1.15, mx, 0.98, mz, mats.granite);
+      addParkBench(mx - 1.2, mz - 2.2, 0.2);
+      addParkBench(mx - 1.2, mz + 2.2, Math.PI - 0.2);
+
+      // Flagpole + waving U.S. Flag
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 10.5, 10), mats.locoSilver);
+      pole.position.set(mx + 1.1, 5.25, mz);
+      pole.castShadow = true;
+      parkGroup.add(pole);
+      const flagC = document.createElement('canvas');
+      flagC.width = 128; flagC.height = 64;
+      const fctx = flagC.getContext('2d');
+      for (let s = 0; s < 13; s++) {
+        fctx.fillStyle = s % 2 === 0 ? '#b22234' : '#ffffff';
+        fctx.fillRect(0, (s * 64) / 13, 128, 64 / 13 + 1);
+      }
+      fctx.fillStyle = '#3c3b6e';
+      fctx.fillRect(0, 0, 52, 35);
+      const flagTex = new THREE.CanvasTexture(flagC);
+      flagTex.colorSpace = THREE.SRGBColorSpace;
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.05), new THREE.MeshStandardMaterial({ map: flagTex, side: THREE.DoubleSide }));
+      flag.position.set(mx + 2.05, 9.7, mz);
+      parkGroup.add(flag);
+
+      const flagSpot = new THREE.PointLight(0xfff2d6, 10, 14, 1.4);
+      flagSpot.position.set(mx + 1.5, 1.8, mz);
+      nightLightsGroup.add(flagSpot);
+    }
+
+    // 7c. Santa Fe Red Caboose #999471 at (+46 ft, -82 ft), angled 45° NE
+    {
+      const cg = new THREE.Group();
+      cg.position.set(46 * FT, 0.02, -82 * FT);
+      cg.rotation.y = Math.PI / 4;
+      // Gravel & display rails
+      addBox(cg, 4.2, 0.14, 13.5, 0, 0.07, 0, mats.railBallast, false, true);
+      addBox(cg, 0.12, 0.12, 12.8, -0.72, 0.18, 0, mats.locoSilver);
+      addBox(cg, 0.12, 0.12, 12.8, 0.72, 0.18, 0, mats.locoSilver);
+      // Trucks & underframe
+      addBox(cg, 2.95, 0.25, 11.4, 0, 0.92, 0, mats.locoBlack);
+      for (const tz of [-3.6, 3.6]) {
+        addBox(cg, 2.2, 0.55, 1.7, 0, 0.52, tz, mats.locoBlack);
+      }
+      // Red steel caboose carbody + raised cupola + roofwalk + yellow end railings
+      addBox(cg, 2.95, 2.35, 9.4, 0, 2.22, 0, mats.cabooseRed);
+      addBox(cg, 3.08, 0.16, 9.7, 0, 3.45, 0, mats.cabooseRed);
+      addBox(cg, 2.55, 0.85, 2.4, 0, 3.88, -0.8, mats.cabooseRed);
+      addBox(cg, 2.7, 0.12, 2.6, 0, 4.35, -0.8, mats.cabooseRed);
+      for (const ez of [-5.5, 5.5]) {
+        addBox(cg, 2.85, 0.95, 0.08, 0, 1.5, ez, mats.santaFeYellow);
+      }
+      // Yellow Santa Fe side stripe/herald accent
+      addBox(cg, 3.0, 0.38, 1.6, 0, 2.15, 0.9, mats.santaFeYellow);
+      parkGroup.add(cg);
+
+      // Historic Old Gazebo octagonal pad nearby (+105 ft, -72 ft — gazebo torn down 2024)
+      const oldPad = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.5, 0.08, 8), mats.concrete);
+      oldPad.position.set(105 * FT, 0.04, -72 * FT);
+      oldPad.receiveShadow = true;
+      parkGroup.add(oldPad);
+    }
+
+    // 7d. Park Concession / Restroom Building at (+105 ft, +15 ft) with West Covered Porch
+    {
+      const bx = 105 * FT, bz = 15 * FT;
+      const bw = 27 * FT, bd = 70 * FT, bh = 10.5 * FT;
+      // Concrete apron including West covered porch
+      addBox(parkGroup, (bw + 15 * FT), 0.06, bd + 4 * FT, bx - 6 * FT, 0.03, bz, mats.concrete, false, true);
+      // Main tan building walls
+      addBox(parkGroup, bw, bh, bd, bx, bh / 2, bz, mats.concessionTan);
+      // West porch posts (holding covered overhang seen directly behind fountain in Street View!)
+      for (const pz of [-28 * FT, -10 * FT, 8 * FT, 26 * FT]) {
+        addBox(parkGroup, 0.18, bh, 0.18, bx - bw / 2 - 12 * FT, bh / 2, bz + pz, mats.concessionTan);
+      }
+      // Pitched roof spanning building + west porch overhang
+      const roofW = bw + 14 * FT;
+      const roofCenter = bx - 6 * FT;
+      const roofBase = new THREE.Mesh(new THREE.BoxGeometry(roofW + 0.8, 0.22, bd + 1.0), mats.concessionRoof);
+      roofBase.position.set(roofCenter, bh + 0.11, bz);
+      roofBase.castShadow = true;
+      parkGroup.add(roofBase);
+      const ridge = new THREE.Mesh(new THREE.ConeGeometry((roofW * 0.72), 1.9, 4), mats.concessionRoof);
+      ridge.rotation.y = Math.PI / 4;
+      ridge.scale.set(1, 1, bd / roofW);
+      ridge.position.set(roofCenter, bh + 1.15, bz);
+      ridge.castShadow = true;
+      parkGroup.add(ridge);
+
+      const porchLight = new THREE.PointLight(0xffd28c, 10, 16, 1.5);
+      porchLight.position.set(bx - bw / 2 - 5 * FT, bh - 0.3, bz);
+      nightLightsGroup.add(porchLight);
+    }
+
+    // 7e. Santa Fe #2546 Steam Locomotive & Oil Tender (1911 ALCo 2-8-0) at (+115 ft, +96 ft)
+    //     Pointing NW toward Main Street (exact match to Google Street View!)
+    {
+      const lg = new THREE.Group();
+      lg.position.set(115 * FT, 0.03, 96 * FT);
+      lg.rotation.y = -Math.PI / 4; // -Z faces NW!
+      // Concrete display pad & rails
+      addBox(lg, 6.2, 0.1, 27.5, 0, 0.05, 0, mats.concrete, false, true);
+      addBox(lg, 3.6, 0.14, 25.5, 0, 0.15, 0, mats.railBallast, false, true);
+      addBox(lg, 0.12, 0.12, 24.8, -0.72, 0.25, 0, mats.locoSilver);
+      addBox(lg, 0.12, 0.12, 24.8, 0.72, 0.25, 0, mats.locoSilver);
+
+      // Engine frame & 4 pairs of 2-8-0 driving wheels
+      addBox(lg, 1.8, 0.65, 11.8, 0, 1.1, -4.6, mats.locoBlack);
+      for (const wz of [-8.0, -6.3, -4.6, -2.9]) {
+        for (const sx of [-0.88, 0.88]) {
+          const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.74, 0.16, 20), mats.locoBlack);
+          wh.rotation.z = Math.PI / 2;
+          wh.position.set(sx, 0.98, wz);
+          lg.add(wh);
+          const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.05, 20), mats.locoSilver);
+          rim.rotation.z = Math.PI / 2;
+          rim.position.set(sx * 1.03, 0.98, wz);
+          lg.add(rim);
+        }
+      }
+      // Cylindrical boiler + silver graphite smokebox front
+      const boiler = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 1.04, 8.2, 20), mats.locoBlack);
+      boiler.rotation.x = Math.PI / 2;
+      boiler.position.set(0, 2.55, -5.0);
+      boiler.castShadow = true;
+      lg.add(boiler);
+      const smokebox = new THREE.Mesh(new THREE.CylinderGeometry(0.97, 0.97, 2.1, 20), mats.locoSilver);
+      smokebox.rotation.x = Math.PI / 2;
+      smokebox.position.set(0, 2.55, -9.5);
+      lg.add(smokebox);
+      // Smokestack, steam & sand domes, headlight, cowcatcher pilot
+      const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.24, 0.95, 14), mats.locoBlack);
+      stack.position.set(0, 3.85, -9.4);
+      lg.add(stack);
+      for (const dz of [-6.8, -4.5]) {
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 12), mats.locoBlack);
+        dome.position.set(0, 3.55, dz);
+        lg.add(dome);
+      }
+      const headlight = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.35, 12), mats.bulbDay);
+      headlight.rotation.x = Math.PI / 2;
+      headlight.position.set(0, 3.15, -10.65);
+      lg.add(headlight);
+      bulbMeshes.push(headlight);
+      const pilot = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.3, 4), mats.locoBlack);
+      pilot.rotation.x = -Math.PI / 2;
+      pilot.rotation.z = Math.PI / 4;
+      pilot.position.set(0, 0.72, -10.9);
+      lg.add(pilot);
+
+      // Locomotive Cab (where Walt & Roy Disney waved on July 4, 1956!)
+      addBox(lg, 3.05, 2.35, 2.9, 0, 2.75, 0.3, mats.locoBlack);
+      addBox(lg, 3.22, 0.16, 3.2, 0, 3.98, 0.3, mats.locoBlack);
+
+      // Santa Fe Oil Tender
+      addBox(lg, 2.95, 2.05, 7.6, 0, 2.15, 6.2, mats.locoBlack);
+      addBox(lg, 2.2, 0.65, 6.8, 0, 0.72, 6.2, mats.locoBlack);
+      parkGroup.add(lg);
+
+      const locoSpot = new THREE.PointLight(0xffe7bd, 15, 22, 1.4);
+      locoSpot.position.set(100 * FT, 3.6, 82 * FT);
+      nightLightsGroup.add(locoSpot);
+    }
+
+    // 7f. Ripley Park Pond (Kidney-Shaped Basin, Footbridge & Fountain Spray) + Band Shell
+    {
+      const px = 192 * FT, pz = -58 * FT;
+      const pondRim = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 0.09, 32), mats.concrete);
+      pondRim.scale.set(0.85, 1, 1.32);
+      pondRim.position.set(px, 0.045, pz);
+      pondRim.receiveShadow = true;
+      parkGroup.add(pondRim);
+      const water = new THREE.Mesh(new THREE.CylinderGeometry(14.6, 14.6, 0.11, 32), mats.pondWater);
+      water.scale.set(0.85, 1, 1.32);
+      water.position.set(px, 0.048, pz);
+      parkGroup.add(water);
+      // Footbridge across narrow center waist
+      addBox(parkGroup, 26.5, 0.22, 2.1, px, 0.38, pz + 4.5, mats.picnicWood);
+      addBox(parkGroup, 26.5, 0.85, 0.08, px, 0.82, pz + 3.5, mats.benchIron);
+      addBox(parkGroup, 26.5, 0.85, 0.08, px, 0.82, pz + 5.5, mats.benchIron);
+
+      // Existing Band Shell NE of pond (+292 ft, -86 ft)
+      const bs = new THREE.Group();
+      bs.position.set(292 * FT, 0, -86 * FT);
+      bs.rotation.y = -Math.PI / 4;
+      addBox(bs, 9.5, 1.1, 6.8, 0, 0.55, 0, mats.concrete);
+      addBox(bs, 9.2, 3.8, 0.4, 0, 2.9, -3.1, mats.concessionTan);
+      addBox(bs, 9.8, 0.25, 7.2, 0, 4.9, 0, mats.concessionRoof);
+      parkGroup.add(bs);
+    }
+
+    // 7g. Historic Main Street U.S.A. Storefronts (West) & Walt Disney Hometown Museum / Santa Fe Depot (SE)
+    {
+      const storefronts = [
+        { z: -128, w: 38, d: 68, h: 24, mat: mats.storeBrick2 },
+        { z: -76,  w: 34, d: 64, h: 22, mat: mats.storeBrick1 },
+        { z: -34,  w: 40, d: 72, h: 28, mat: mats.storeBrick3 },
+        { z: 14,   w: 46, d: 76, h: 30, mat: mats.storeBrick1 },
+        { z: 68,   w: 44, d: 70, h: 26, mat: mats.storeBrick2 },
+        { z: 120,  w: 48, d: 74, h: 29, mat: mats.storeBrick3 }
+      ];
+      storefronts.forEach((sf) => {
+        const sx = (-224 - sf.d / 2) * FT;
+        const sz = sf.z * FT;
+        addBox(parkGroup, sf.d * FT, sf.h * FT, sf.w * FT, sx, (sf.h * FT) / 2, sz, sf.mat);
+        // Cornice trim & storefront windows facing Ripley Square
+        addBox(parkGroup, 0.5, 0.65, (sf.w + 1) * FT, -224 * FT, sf.h * FT - 0.2, sz, mats.planterWhite);
+        for (const wy of [5.5 * FT, 16.5 * FT]) {
+          if (wy + 4 * FT > sf.h * FT) continue;
+          addBox(parkGroup, 0.2, 5.2 * FT, (sf.w * 0.68) * FT, -223.8 * FT, wy, sz, mats.streetWindow, false, false);
+        }
+      });
+
+      // Parked cars on Main Street U.S.A. (away from central sightline, framing the street cleanly)
+      function addSimpleCar(x, z, rotY, colorHex) {
+        const car = new THREE.Group();
+        car.position.set(x, 0.02, z);
+        car.rotation.y = rotY;
+        const bodyMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.35, metalness: 0.3 });
+        addBox(car, 1.85, 0.68, 4.4, 0, 0.55, 0, bodyMat);
+        addBox(car, 1.62, 0.58, 2.2, 0, 1.12, -0.2, bodyMat);
+        parkGroup.add(car);
+      }
+      addSimpleCar(-160 * FT, -78 * FT, 0.52, 0xdedede);
+      addSimpleCar(-160 * FT, 62 * FT, 0.52, 0xe8e8e6);
+      addSimpleCar(-160 * FT, 98 * FT, 0.52, 0x8a2c28);
+
+      // Walt Disney Hometown Museum (1913 Santa Fe Depot) across South/SE street
+      const depot = new THREE.Group();
+      depot.position.set(225 * FT, 0, 232 * FT);
+      addBox(depot, 115 * FT, 19 * FT, 42 * FT, 0, 9.5 * FT, 0, mats.depotBrick);
+      const depotRoof = new THREE.Mesh(new THREE.ConeGeometry(42 * FT, 11 * FT, 4), mats.concessionRoof);
+      depotRoof.rotation.y = Math.PI / 4;
+      depotRoof.scale.set(1.95, 1, 0.75);
+      depotRoof.position.set(0, 24.5 * FT, 0);
+      depot.add(depotRoof);
+      parkGroup.add(depot);
+    }
+
+    // 7h. Mature Deciduous Park Shade Trees (True Satellite Positions — clearing ONLY inside 50' Pavilion slab!)
+    function addParkTree(xFt, zFt, scale = 1.0) {
+      // Ensure no tree sits inside the 50'x50' pavilion slab or right on a sidewalk
+      if (Math.hypot(xFt, zFt) < 33) return;
+      const tg = new THREE.Group();
+      tg.position.set(xFt * FT, 0, zFt * FT);
+      const hTrunk = (4.2 + (Math.abs(xFt * 7 + zFt * 3) % 10) * 0.14) * scale;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * scale, 0.36 * scale, hTrunk, 9), mats.trunk);
+      trunk.position.y = hTrunk / 2;
+      trunk.castShadow = true;
+      trunk.receiveShadow = true;
+      tg.add(trunk);
+
+      // High-branching canopy (canopy starts well above 12-14 ft so Main Street eye-level sightlines into the Pavilion stay clear, just like real park oaks/maples!)
+      const crownY = hTrunk + 2.4 * scale;
+      const blobs = [
+        [0, 0, 0, 3.3],
+        [-1.7, -0.4, 0.9, 2.4],
+        [1.8, -0.3, -0.8, 2.5],
+        [0.4, 1.4, 0.5, 2.3],
+        [-0.8, 0.7, -1.5, 2.2]
+      ];
+      blobs.forEach(([bx, by, bz, br], idx) => {
+        const crown = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(br * scale, 1),
+          idx % 2 === 0 ? mats.foliage1 : mats.foliage2
+        );
+        crown.position.set(bx * scale, crownY + by * scale, bz * scale);
+        crown.castShadow = true;
+        crown.receiveShadow = true;
+        tg.add(crown);
+      });
+      parkGroup.add(tg);
+    }
+
+    const treeCoordsFt = [
+      [-126, -24, 1.08], // Mature tree left of Main St short sidewalk (seen in Street View!)
+      [-124, 42, 1.15],  // Mature tree right of Main St short sidewalk (seen in Street View!)
+      [-130, 96, 1.1],
+      [-74, -26, 0.98],
+      [-76, 36, 1.12],
+      [-98, 72, 1.15],
+      [-52, 78, 1.0],
+      [-44, -64, 1.05],
+      [-14, -68, 1.15],
+      [22, -48, 1.02],
+      [74, -46, 0.92],
+      [48, 44, 1.05],
+      [62, 118, 0.96],
+      [-32, 112, 0.95],
+      [-108, 118, 1.08]
+    ];
+    treeCoordsFt.forEach(([tx, tz, sc]) => addParkTree(tx, tz, sc));
+
+    // =========================================================================
+    // 8. FLOATING 3D LANDMARK LABELS
+    // =========================================================================
+    const labelsLayer = document.getElementById('labels-layer');
+    const labelDefs = [
+      { text: 'Proposed 50′×50′ Pavilion', sub: 'Flat Floor • Clear-Span • Metal Roof', pos: new THREE.Vector3(0, 22.8 * FT, 0), priority: 1 },
+      { text: 'Future Walt Disney Statue Circle', sub: 'Reserved Plaza & New Connecting Walk', pos: new THREE.Vector3(STATUE_X, 6.2 * FT, STATUE_Z), priority: 1 },
+      { text: 'Santa Fe #2546 Steam Engine', sub: '1911 ALCo 2-8-0 Consolidation', pos: new THREE.Vector3(115 * FT, 17 * FT, 96 * FT), priority: 2 },
+      { text: 'Santa Fe Caboose #999471', sub: '1942 Steel Cupola Caboose', pos: new THREE.Vector3(46 * FT, 17 * FT, -82 * FT), priority: 2 },
+      { text: 'Veterans Memorial & Flagpole', sub: 'Ripley Square NW Lawn', pos: new THREE.Vector3(-95 * FT, 12.5 * FT, -36 * FT), priority: 2 },
+      { text: 'Main Street U.S.A.', sub: '200 State Rte JJ Frontage', pos: new THREE.Vector3(-155 * FT, 15 * FT, -62 * FT), priority: 3 },
+      { text: 'Concession & Restrooms', sub: 'East Side of Center Lawn', pos: new THREE.Vector3(105 * FT, 16 * FT, 15 * FT), priority: 3 },
+      { text: 'Ripley Park Pond & Bridge', sub: 'Historic Park Water Feature', pos: new THREE.Vector3(192 * FT, 11 * FT, -54 * FT), priority: 3 },
+      { text: 'Walt Disney Hometown Museum', sub: '1913 Santa Fe Depot', pos: new THREE.Vector3(225 * FT, 32 * FT, 232 * FT), priority: 3 }
+    ];
+    for (const def of labelDefs) {
+      const el = document.createElement('div');
+      el.className = 'tag-3d';
+      el.innerHTML = `${def.text}<small>${def.sub}</small>`;
+      labelsLayer.appendChild(el);
+      def.el = el;
+    }
+
+    // =========================================================================
+    // 9. CAMERA MODES, WALKING, CLICK-DRAG LOOK, PRESETS & UI TOGGLES
+    // =========================================================================
+    let activeMode = 'orbit'; // 'orbit' | 'walk'
+    let showLabels = true;
+    const EYE_H = 5.65 * FT; // 5'8" human eye height!
+
+    const walkPos = new THREE.Vector3(-155 * FT, EYE_H, -6 * FT);
+    let walkYaw = Math.PI / 2; // facing +X (straight East into Ripley Square & Pavilion!)
+    let walkPitch = 0.02;
+
+    const hintEl = document.getElementById('hud-hint');
+    const walkPad = document.getElementById('walk-pad');
+    const liveStatus = document.getElementById('live-status');
+    const btnOrbit = document.getElementById('mode-orbit');
+    const btnWalk = document.getElementById('mode-walk');
+
+    function announce(msg) {
+      liveStatus.textContent = msg;
+    }
+
+    function setMode(mode, keepPosition = false) {
+      activeMode = mode;
+      btnOrbit.setAttribute('aria-pressed', String(mode === 'orbit'));
+      btnWalk.setAttribute('aria-pressed', String(mode === 'walk'));
+      walkPad.classList.toggle('visible', mode === 'walk');
+
+      if (mode === 'orbit') {
+        controls.enabled = true;
+        camera.fov = 50;
+        camera.updateProjectionMatrix();
+        if (!keepPosition) {
+          camera.position.set(-158 * FT, 19 * FT, -22 * FT);
+          controls.target.set(-10 * FT, 7 * FT, -2 * FT);
+        }
+        controls.update();
+        hintEl.textContent = '3D Orbit: Drag anywhere to rotate • Scroll/pinch to zoom • Right-drag to pan';
+      } else {
+        // Initialize walk position from current camera if switching in place near ground, else Main St sidewalk
+        if (keepPosition) {
+          walkPos.set(camera.position.x, EYE_H, camera.position.z);
+        } else {
+          const dist = Math.hypot(camera.position.x, camera.position.z);
+          if (camera.position.y < 14 && dist < 110) {
+            walkPos.set(camera.position.x, EYE_H, camera.position.z);
+            const dir = new THREE.Vector3();
+            camera.getWorldDirection(dir);
+            walkYaw = Math.atan2(dir.x, dir.z);
+            walkPitch = Math.asin(THREE.MathUtils.clamp(dir.y, -0.7, 0.7));
+          } else {
+            walkPos.set(-148 * FT, EYE_H, -4.5 * FT);
+            walkYaw = Math.PI / 2;
+            walkPitch = 0.03;
+          }
+        }
+        controls.enabled = false;
+        camera.fov = 62;
+        camera.updateProjectionMatrix();
+        hintEl.textContent = 'Walk Mode: W/A/S/D or Arrow Keys (or touch pad) to walk • Drag screen to look around';
+      }
+    }
+
+    btnOrbit.addEventListener('click', () => setMode('orbit'));
+    btnWalk.addEventListener('click', () => setMode('walk'));
+
+    // Preset camera jumps (work seamlessly in BOTH Orbit and Walk modes!)
+    function jumpToView(posFt, targetFt, label) {
+      const p = new THREE.Vector3(posFt[0] * FT, posFt[1] * FT, posFt[2] * FT);
+      const t = new THREE.Vector3(targetFt[0] * FT, targetFt[1] * FT, targetFt[2] * FT);
+      if (activeMode === 'walk' && posFt[1] < 25) {
+        walkPos.set(p.x, EYE_H, p.z);
+        const dx = t.x - p.x, dz = t.z - p.z, dy = t.y - EYE_H;
+        walkYaw = Math.atan2(dx, dz);
+        walkPitch = Math.atan2(dy, Math.hypot(dx, dz));
+      } else {
+        if (activeMode !== 'orbit') setMode('orbit', true);
+        camera.position.copy(p);
+        controls.target.copy(t);
+        controls.update();
+      }
+      announce(`Jumped to ${label}`);
+    }
+
+    // Start right at the Main Street Google Street View perspective looking across the short walk & statue circle at the Pavilion!
+    setMode('orbit', true);
+    camera.position.set(-164 * FT, 8.5 * FT, -10 * FT);
+    controls.target.set(0, 8.5 * FT, -3 * FT);
+    controls.update();
+
+    document.getElementById('view-mainst').addEventListener('click', () => {
+      jumpToView([-164, 6.2, -9], [0, 8.5, -4], 'Main Street U.S.A. view');
+    });
+    document.getElementById('view-statue').addEventListener('click', () => {
+      jumpToView([-96, 5.8, -4.5], [0, 9.5, -4.5], 'Future Walt Disney Statue circular plaza view');
+    });
+    document.getElementById('view-inside').addEventListener('click', () => {
+      setMode('walk', true);
+      walkPos.set(-18 * FT, EYE_H, -3 * FT);
+      walkYaw = Math.PI / 2;
+      walkPitch = 0.16;
+      announce('Standing inside the 50-foot pavilion');
+    });
+    document.getElementById('view-loco').addEventListener('click', () => {
+      jumpToView([92, 6.8, 78], [-8, 9.5, -4], 'View from Santa Fe Engine 2546');
+    });
+    document.getElementById('view-aerial').addEventListener('click', () => {
+      setMode('orbit', true);
+      camera.position.set(-145 * FT, 145 * FT, 155 * FT);
+      controls.target.set(18 * FT, 4 * FT, -8 * FT);
+      controls.update();
+      announce('Aerial bird’s-eye view of Ripley Square');
+    });
+
+    // Interior Setup Switcher ('picnic' | 'empty' | 'chairs' | 'tree')
+    const setupButtons = {
+      picnic: document.getElementById('setup-picnic'),
+      empty: document.getElementById('setup-empty'),
+      chairs: document.getElementById('setup-chairs'),
+      tree: document.getElementById('setup-tree')
+    };
+    function setInteriorSetup(key) {
+      for (const [k, grp] of Object.entries(setupGroups)) {
+        grp.visible = (k === key);
+        setupButtons[k].setAttribute('aria-pressed', String(k === key));
+      }
+    }
+    for (const [k, btn] of Object.entries(setupButtons)) {
+      btn.addEventListener('click', () => setInteriorSetup(k));
+    }
+
+    // Day / Night Lighting Switcher
+    const btnDay = document.getElementById('light-day');
+    const btnNight = document.getElementById('light-night');
+    function setLighting(isNight) {
+      btnDay.setAttribute('aria-pressed', String(!isNight));
+      btnNight.setAttribute('aria-pressed', String(isNight));
+      nightLightsGroup.visible = isNight;
+      dayCeilingBounce.visible = !isNight;
+
+      if (isNight) {
+        scene.background.copy(SKY_NIGHT);
+        scene.fog.color.copy(SKY_NIGHT);
+        hemiLight.intensity = 0.22;
+        hemiLight.color.setHex(0x4b6596);
+        hemiLight.groundColor.setHex(0x18221c);
+        sunLight.intensity = 0.2;
+        sunLight.color.setHex(0x88a8e8);
+        mats.streetWindow.emissive.setHex(0xffc978);
+        mats.streetWindow.emissiveIntensity = 0.85;
+        bulbMeshes.forEach((b) => { b.material = mats.bulbNight; });
+      } else {
+        scene.background.copy(SKY_DAY);
+        scene.fog.color.copy(SKY_DAY);
+        hemiLight.intensity = 0.85;
+        hemiLight.color.setHex(0xdbeeff);
+        hemiLight.groundColor.setHex(0x5c7347);
+        sunLight.intensity = 2.05;
+        sunLight.color.setHex(0xfff6e5);
+        mats.streetWindow.emissive.setHex(0x000000);
+        bulbMeshes.forEach((b) => { b.material = mats.bulbDay; });
+      }
+    }
+    btnDay.addEventListener('click', () => setLighting(false));
+    btnNight.addEventListener('click', () => setLighting(true));
+
+    // Floating Labels Toggle
+    const btnLabels = document.getElementById('tog-labels');
+    btnLabels.addEventListener('click', () => {
+      showLabels = !showLabels;
+      btnLabels.setAttribute('aria-pressed', String(showLabels));
+      labelsLayer.style.display = showLabels ? 'block' : 'none';
+    });
+
+    // Pointer Drag Look in Walk Mode (smooth click-and-drag & touch-drag anywhere on canvas!)
+    let isDraggingLook = false;
+    let lastPtrX = 0, lastPtrY = 0;
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (activeMode !== 'walk') return;
+      isDraggingLook = true;
+      lastPtrX = e.clientX;
+      lastPtrY = e.clientY;
+      renderer.domElement.setPointerCapture(e.pointerId);
+    });
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      if (!isDraggingLook || activeMode !== 'walk') return;
+      const dx = e.clientX - lastPtrX;
+      const dy = e.clientY - lastPtrY;
+      lastPtrX = e.clientX;
+      lastPtrY = e.clientY;
+      walkYaw -= dx * 0.0034;
+      walkPitch = THREE.MathUtils.clamp(walkPitch - dy * 0.0028, -1.15, 1.25);
+    });
+    const endDrag = (e) => {
+      if (!isDraggingLook) return;
+      isDraggingLook = false;
+      if (e.pointerId !== undefined && renderer.domElement.hasPointerCapture(e.pointerId)) {
+        renderer.domElement.releasePointerCapture(e.pointerId);
+      }
+    };
+    renderer.domElement.addEventListener('pointerup', endDrag);
+    renderer.domElement.addEventListener('pointercancel', endDrag);
+
+    // Keyboard & Touch Pad Movement for Walk Mode
+    const keys = {};
+    window.addEventListener('keydown', (e) => { keys[e.code] = true; });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    const touchMove = { fwd: false, back: false, left: false, right: false };
+    function bindPad(id, dirKey) {
+      const el = document.getElementById(id);
+      const start = (e) => { e.preventDefault(); touchMove[dirKey] = true; };
+      const stop = () => { touchMove[dirKey] = false; };
+      el.addEventListener('pointerdown', start);
+      el.addEventListener('pointerup', stop);
+      el.addEventListener('pointerleave', stop);
+      el.addEventListener('pointercancel', stop);
+    }
+    bindPad('pad-fwd', 'fwd');
+    bindPad('pad-back', 'back');
+    bindPad('pad-left', 'left');
+    bindPad('pad-right', 'right');
+
+    // =========================================================================
+    // 10. ANIMATION & RENDER LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const lookTarget = new THREE.Vector3();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.06);
+
+      if (activeMode === 'orbit') {
+        controls.update();
+      } else {
+        const speed = (keys.ShiftLeft || keys.ShiftRight ? 9.5 : 5.2) * dt;
+        const fwdX = Math.sin(walkYaw);
+        const fwdZ = Math.cos(walkYaw);
+        const rightX = -fwdZ;
+        const rightZ = fwdX;
+
+        if (keys.KeyW || keys.ArrowUp || touchMove.fwd) {
+          walkPos.x += fwdX * speed;
+          walkPos.z += fwdZ * speed;
+        }
+        if (keys.KeyS || keys.ArrowDown || touchMove.back) {
+          walkPos.x -= fwdX * speed;
+          walkPos.z -= fwdZ * speed;
+        }
+        if (keys.KeyA || keys.ArrowLeft || touchMove.left) {
+          walkPos.x -= rightX * speed;
+          walkPos.z -= rightZ * speed;
+        }
+        if (keys.KeyD || keys.ArrowRight || touchMove.right) {
+          walkPos.x += rightX * speed;
+          walkPos.z += rightZ * speed;
+        }
+        walkPos.x = THREE.MathUtils.clamp(walkPos.x, -215 * FT, 330 * FT);
+        walkPos.z = THREE.MathUtils.clamp(walkPos.z, -175 * FT, 175 * FT);
+
+        camera.position.copy(walkPos);
+        lookTarget.set(
+          walkPos.x + Math.sin(walkYaw) * Math.cos(walkPitch),
+          walkPos.y + Math.sin(walkPitch),
+          walkPos.z + Math.cos(walkYaw) * Math.cos(walkPitch)
+        );
+        camera.lookAt(lookTarget);
+      }
+
+      // Project floating 3D landmark labels with screen-space overlap prevention
+      if (showLabels) {
+        const halfW = window.innerWidth / 2;
+        const halfH = window.innerHeight / 2;
+        const placedBoxes = [];
+        for (const def of labelDefs) {
+          const v = def.pos.clone().project(camera);
+          const dist = camera.position.distanceTo(def.pos);
+          if (v.z > 1 || v.z < -1 || dist > 175) {
+            def.el.style.display = 'none';
+            continue;
+          }
+          const sx = v.x * halfW + halfW;
+          const sy = -v.y * halfH + halfH;
+          const bw = 175, bh = 38;
+          const overlaps = placedBoxes.some((b) => Math.abs(sx - b.x) < bw && Math.abs(sy - b.y) < bh);
+          if (overlaps && def.priority > 1) {
+            def.el.style.display = 'none';
+          } else {
+            def.el.style.display = 'block';
+            def.el.style.left = `${sx}px`;
+            def.el.style.top = `${sy}px`;
+            placedBoxes.push({ x: sx, y: sy });
+          }
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
