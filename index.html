@@ -1504,6 +1504,16 @@
     const walkPos = new THREE.Vector3(-155 * FT, EYE_H, -6 * FT);
     let walkYaw = Math.PI / 2; // facing +X (straight East into Ripley Square & Pavilion!)
     let walkPitch = 0.02;
+    let walkTween = null;
+
+    // Ground target indicator ring for Walk Mode click/tap-to-walk
+    const walkRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.24, 0.36, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffd07b, side: THREE.DoubleSide, transparent: true, opacity: 0.82 })
+    );
+    walkRing.rotation.x = -Math.PI / 2;
+    walkRing.visible = false;
+    scene.add(walkRing);
 
     const hintEl = document.getElementById('hud-hint');
     const walkPad = document.getElementById('walk-pad');
@@ -1517,6 +1527,9 @@
 
     function setMode(mode, keepPosition = false) {
       activeMode = mode;
+      walkTween = null;
+      walkRing.visible = false;
+      renderer.domElement.style.cursor = '';
       btnOrbit.setAttribute('aria-pressed', String(mode === 'orbit'));
       btnWalk.setAttribute('aria-pressed', String(mode === 'walk'));
       walkPad.classList.toggle('visible', mode === 'walk');
@@ -1552,7 +1565,7 @@
         controls.enabled = false;
         camera.fov = 62;
         camera.updateProjectionMatrix();
-        hintEl.textContent = 'Walk Mode: W/A/S/D or Arrow Keys (or touch pad) to walk • Drag screen to look around';
+        hintEl.textContent = 'Walk Mode: Click/tap ground to walk there • Drag to look around • W/A/S/D or Arrows to step';
       }
     }
 
@@ -1561,6 +1574,8 @@
 
     // Preset camera jumps (work seamlessly in BOTH Orbit and Walk modes!)
     function jumpToView(posFt, targetFt, label) {
+      walkTween = null;
+      walkRing.visible = false;
       const p = new THREE.Vector3(posFt[0] * FT, posFt[1] * FT, posFt[2] * FT);
       const t = new THREE.Vector3(targetFt[0] * FT, targetFt[1] * FT, targetFt[2] * FT);
       if (activeMode === 'walk' && posFt[1] < 25) {
@@ -1667,34 +1682,155 @@
       labelsLayer.style.display = showLabels ? 'block' : 'none';
     });
 
-    // Pointer Drag Look in Walk Mode (smooth click-and-drag & touch-drag anywhere on canvas!)
-    let isDraggingLook = false;
+    // Pointer Drag Look (Street-View grab direction) + Click/Tap Ground to Walk
+    const walkRaycaster = new THREE.Raycaster();
+    const walkNdc = new THREE.Vector2();
+    const tmpNormalMat = new THREE.Matrix3();
+    const tmpWorldNormal = new THREE.Vector3();
+
+    function isMovableSeating(obj) {
+      for (let cur = obj; cur; cur = cur.parent) {
+        if (cur === setupGroups.picnic || cur === setupGroups.chairs) return true;
+      }
+      return false;
+    }
+
+    function pickWalkGround(clientX, clientY) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      walkNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      walkNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      walkRaycaster.setFromCamera(walkNdc, camera);
+
+      const hits = walkRaycaster.intersectObjects([parkGroup, pavilionGroup], true);
+      for (const hit of hits) {
+        if (isMovableSeating(hit.object)) continue;
+        if (hit.object.material === mats.pondWater || hit.distance > 140) return null;
+        if (hit.point.y <= 0.12) {
+          return new THREE.Vector3(
+            THREE.MathUtils.clamp(hit.point.x, -215 * FT, 330 * FT),
+            hit.point.y,
+            THREE.MathUtils.clamp(hit.point.z, -175 * FT, 175 * FT)
+          );
+        }
+        if (hit.point.y <= 0.55 && hit.face && hit.object.material !== mats.benchIron) {
+          tmpNormalMat.getNormalMatrix(hit.object.matrixWorld);
+          tmpWorldNormal.copy(hit.face.normal).applyMatrix3(tmpNormalMat).normalize();
+          if (tmpWorldNormal.y > 0.7) {
+            return new THREE.Vector3(
+              THREE.MathUtils.clamp(hit.point.x, -215 * FT, 330 * FT),
+              hit.point.y,
+              THREE.MathUtils.clamp(hit.point.z, -175 * FT, 175 * FT)
+            );
+          }
+        }
+        return null;
+      }
+      return null;
+    }
+
+    let lookPointerId = null;
+    let downPtrX = 0, downPtrY = 0;
     let lastPtrX = 0, lastPtrY = 0;
+    let dragMoved = false;
+
+    function updateWalkHover(clientX, clientY) {
+      if (activeMode !== 'walk' || lookPointerId !== null) return;
+      const pt = pickWalkGround(clientX, clientY);
+      if (pt) {
+        if (!walkTween) {
+          walkRing.position.set(pt.x, pt.y + 0.018, pt.z);
+          walkRing.visible = true;
+        }
+        renderer.domElement.style.cursor = 'pointer';
+      } else {
+        if (!walkTween) walkRing.visible = false;
+        renderer.domElement.style.cursor = 'grab';
+      }
+    }
+
     renderer.domElement.addEventListener('pointerdown', (e) => {
       if (activeMode !== 'walk') return;
-      isDraggingLook = true;
-      lastPtrX = e.clientX;
-      lastPtrY = e.clientY;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (lookPointerId !== null) return;
+      lookPointerId = e.pointerId;
+      downPtrX = lastPtrX = e.clientX;
+      downPtrY = lastPtrY = e.clientY;
+      dragMoved = false;
       renderer.domElement.setPointerCapture(e.pointerId);
     });
+
     renderer.domElement.addEventListener('pointermove', (e) => {
-      if (!isDraggingLook || activeMode !== 'walk') return;
+      if (activeMode !== 'walk') return;
+      if (e.pointerId !== lookPointerId) {
+        if (e.pointerType === 'mouse') updateWalkHover(e.clientX, e.clientY);
+        return;
+      }
+      if (!dragMoved && Math.hypot(e.clientX - downPtrX, e.clientY - downPtrY) > 5) {
+        dragMoved = true;
+        renderer.domElement.style.cursor = 'grabbing';
+        if (!walkTween) walkRing.visible = false;
+      }
+      if (!dragMoved) return;
       const dx = e.clientX - lastPtrX;
       const dy = e.clientY - lastPtrY;
       lastPtrX = e.clientX;
       lastPtrY = e.clientY;
-      walkYaw -= dx * 0.0034;
-      walkPitch = THREE.MathUtils.clamp(walkPitch - dy * 0.0028, -1.15, 1.25);
+      const minDim = Math.max(240, Math.min(renderer.domElement.clientWidth, renderer.domElement.clientHeight));
+      const radPerPx = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5))) / minDim;
+      walkYaw += dx * radPerPx;
+      walkPitch = THREE.MathUtils.clamp(walkPitch + dy * radPerPx, -1.15, 1.25);
     });
-    const endDrag = (e) => {
-      if (!isDraggingLook) return;
-      isDraggingLook = false;
-      if (e.pointerId !== undefined && renderer.domElement.hasPointerCapture(e.pointerId)) {
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (e.pointerId !== lookPointerId) return;
+      if (renderer.domElement.hasPointerCapture(e.pointerId)) {
         renderer.domElement.releasePointerCapture(e.pointerId);
       }
+      const wasClick = !dragMoved;
+      lookPointerId = null;
+      dragMoved = false;
+
+      if (activeMode !== 'walk') return;
+      if (wasClick) {
+        const pt = pickWalkGround(e.clientX, e.clientY);
+        if (pt) {
+          const dist = Math.hypot(pt.x - walkPos.x, pt.z - walkPos.z);
+          if (dist < 0.05 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            walkPos.x = pt.x;
+            walkPos.z = pt.z;
+            walkTween = null;
+            walkRing.visible = false;
+          } else {
+            walkTween = {
+              startX: walkPos.x,
+              startZ: walkPos.z,
+              endX: pt.x,
+              endZ: pt.z,
+              ringY: pt.y + 0.018,
+              elapsed: 0,
+              duration: THREE.MathUtils.clamp(dist / 16, 0.28, 0.95)
+            };
+            walkRing.position.set(pt.x, pt.y + 0.018, pt.z);
+            walkRing.visible = true;
+          }
+        }
+      }
+      if (e.pointerType === 'mouse') updateWalkHover(e.clientX, e.clientY);
+    });
+
+    const cancelLookDrag = (e) => {
+      if (e.pointerId !== lookPointerId) return;
+      if (renderer.domElement.hasPointerCapture(e.pointerId)) {
+        renderer.domElement.releasePointerCapture(e.pointerId);
+      }
+      lookPointerId = null;
+      dragMoved = false;
+      if (activeMode === 'walk') renderer.domElement.style.cursor = 'grab';
     };
-    renderer.domElement.addEventListener('pointerup', endDrag);
-    renderer.domElement.addEventListener('pointercancel', endDrag);
+    renderer.domElement.addEventListener('pointercancel', cancelLookDrag);
+    renderer.domElement.addEventListener('pointerleave', () => {
+      if (lookPointerId === null && !walkTween) walkRing.visible = false;
+    });
 
     // Keyboard & Touch Pad Movement for Walk Mode
     const keys = {};
@@ -1704,12 +1840,16 @@
     const touchMove = { fwd: false, back: false, left: false, right: false };
     function bindPad(id, dirKey) {
       const el = document.getElementById(id);
-      const start = (e) => { e.preventDefault(); touchMove[dirKey] = true; };
+      const start = (e) => {
+        e.preventDefault();
+        el.setPointerCapture(e.pointerId);
+        touchMove[dirKey] = true;
+      };
       const stop = () => { touchMove[dirKey] = false; };
       el.addEventListener('pointerdown', start);
       el.addEventListener('pointerup', stop);
-      el.addEventListener('pointerleave', stop);
       el.addEventListener('pointercancel', stop);
+      el.addEventListener('lostpointercapture', stop);
     }
     bindPad('pad-fwd', 'fwd');
     bindPad('pad-back', 'back');
@@ -1729,30 +1869,41 @@
       if (activeMode === 'orbit') {
         controls.update();
       } else {
-        const speed = (keys.ShiftLeft || keys.ShiftRight ? 9.5 : 5.2) * dt;
-        const fwdX = Math.sin(walkYaw);
-        const fwdZ = Math.cos(walkYaw);
-        const rightX = -fwdZ;
-        const rightZ = fwdX;
+        const moveFwd = Boolean(keys.KeyW || keys.ArrowUp || touchMove.fwd);
+        const moveBack = Boolean(keys.KeyS || keys.ArrowDown || touchMove.back);
+        const moveLeft = Boolean(keys.KeyA || keys.ArrowLeft || touchMove.left);
+        const moveRight = Boolean(keys.KeyD || keys.ArrowRight || touchMove.right);
 
-        if (keys.KeyW || keys.ArrowUp || touchMove.fwd) {
-          walkPos.x += fwdX * speed;
-          walkPos.z += fwdZ * speed;
+        if (moveFwd || moveBack || moveLeft || moveRight) {
+          if (walkTween) {
+            walkTween = null;
+            walkRing.visible = false;
+          }
+          const speed = (keys.ShiftLeft || keys.ShiftRight ? 9.5 : 5.2) * dt;
+          const fwdX = Math.sin(walkYaw);
+          const fwdZ = Math.cos(walkYaw);
+          const rightX = -fwdZ;
+          const rightZ = fwdX;
+
+          if (moveFwd) { walkPos.x += fwdX * speed; walkPos.z += fwdZ * speed; }
+          if (moveBack) { walkPos.x -= fwdX * speed; walkPos.z -= fwdZ * speed; }
+          if (moveLeft) { walkPos.x -= rightX * speed; walkPos.z -= rightZ * speed; }
+          if (moveRight) { walkPos.x += rightX * speed; walkPos.z += rightZ * speed; }
+          walkPos.x = THREE.MathUtils.clamp(walkPos.x, -215 * FT, 330 * FT);
+          walkPos.z = THREE.MathUtils.clamp(walkPos.z, -175 * FT, 175 * FT);
+        } else if (walkTween) {
+          walkTween.elapsed += dt;
+          const t = Math.min(1, walkTween.elapsed / walkTween.duration);
+          const ease = 1 - Math.pow(1 - t, 3);
+          walkPos.x = THREE.MathUtils.lerp(walkTween.startX, walkTween.endX, ease);
+          walkPos.z = THREE.MathUtils.lerp(walkTween.startZ, walkTween.endZ, ease);
+          walkRing.position.set(walkTween.endX, walkTween.ringY, walkTween.endZ);
+          walkRing.visible = true;
+          if (t >= 1) {
+            walkTween = null;
+            walkRing.visible = false;
+          }
         }
-        if (keys.KeyS || keys.ArrowDown || touchMove.back) {
-          walkPos.x -= fwdX * speed;
-          walkPos.z -= fwdZ * speed;
-        }
-        if (keys.KeyA || keys.ArrowLeft || touchMove.left) {
-          walkPos.x -= rightX * speed;
-          walkPos.z -= rightZ * speed;
-        }
-        if (keys.KeyD || keys.ArrowRight || touchMove.right) {
-          walkPos.x += rightX * speed;
-          walkPos.z += rightZ * speed;
-        }
-        walkPos.x = THREE.MathUtils.clamp(walkPos.x, -215 * FT, 330 * FT);
-        walkPos.z = THREE.MathUtils.clamp(walkPos.z, -175 * FT, 175 * FT);
 
         camera.position.copy(walkPos);
         lookTarget.set(
