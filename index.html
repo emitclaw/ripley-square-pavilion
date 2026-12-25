@@ -1306,11 +1306,309 @@
       addBox(cg, 3.0, 0.38, 1.6, 0, 2.15, 0.9, mats.santaFeYellow);
       parkGroup.add(cg);
 
-      // Historic Old Gazebo octagonal pad nearby (+105 ft, -72 ft — gazebo torn down 2024)
-      const oldPad = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.5, 0.08, 8), mats.concrete);
-      oldPad.position.set(105 * FT, 0.04, -72 * FT);
-      oldPad.receiveShadow = true;
-      parkGroup.add(oldPad);
+      // Ripley Square Bandstand at (+105 ft, -72 ft) between Santa Fe Caboose and Pond
+      {
+        const makeRibTex = (bgHex, shadowRgba, highlightRgba, ribs, repX, repY) => {
+          const c = document.createElement('canvas');
+          c.width = 256; c.height = 256;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = bgHex;
+          ctx.fillRect(0, 0, 256, 256);
+          const step = 256 / ribs;
+          for (let i = 0; i < ribs; i++) {
+            const x = i * step;
+            ctx.fillStyle = shadowRgba;
+            ctx.fillRect(x, 0, Math.max(1.5, step * 0.16), 256);
+            ctx.fillStyle = highlightRgba;
+            ctx.fillRect(x + Math.max(1.5, step * 0.16), 0, Math.max(1.2, step * 0.12), 256);
+          }
+          const tex = new THREE.CanvasTexture(c);
+          tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+          tex.repeat.set(repX, repY);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          return tex;
+        };
+
+        const makeDonorBrickTex = () => {
+          const c = document.createElement('canvas');
+          c.width = 256; c.height = 128;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#9e533c';
+          ctx.fillRect(0, 0, 256, 128);
+          const rows = 11, cols = 8;
+          const rh = 128 / rows, cw = 256 / cols;
+          for (let r = 0; r < rows; r++) {
+            const off = (r % 2) * (cw * 0.5);
+            for (let k = -1; k <= cols; k++) {
+              const v = ((r * 23 + k * 37) & 15) - 8;
+              ctx.fillStyle = `rgb(${198 + v}, ${98 + Math.round(v * 0.7)}, ${67 + Math.round(v * 0.6)})`;
+              ctx.fillRect(k * cw + off + 1.2, r * rh + 1.2, cw - 2.4, rh - 2.4);
+            }
+          }
+          const tex = new THREE.CanvasTexture(c);
+          tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+          tex.repeat.set(7, 1);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          return tex;
+        };
+
+        const makePlaqueTex = () => {
+          const c = document.createElement('canvas');
+          c.width = 128; c.height = 96;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#c5c8cc';
+          ctx.fillRect(0, 0, 128, 96);
+          ctx.strokeStyle = '#787d84';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(1.5, 1.5, 125, 93);
+          ctx.beginPath();
+          ctx.moveTo(64, 0); ctx.lineTo(64, 96);
+          ctx.moveTo(0, 48); ctx.lineTo(128, 48);
+          ctx.stroke();
+          ctx.fillStyle = '#555a60';
+          for (const bx of [14, 78]) {
+            for (const by of [12, 60]) {
+              ctx.fillRect(bx, by, 36, 4);
+              ctx.fillRect(bx + 4, by + 9, 28, 3);
+              ctx.fillRect(bx + 2, by + 17, 32, 3);
+            }
+          }
+          const tex = new THREE.CanvasTexture(c);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          return tex;
+        };
+
+        const beigeSidingMat = new THREE.MeshStandardMaterial({
+          map: makeRibTex('#dcd6c0', 'rgba(85, 80, 65, 0.24)', 'rgba(255, 252, 242, 0.25)', 16, 4, 1),
+          roughness: 0.52,
+          metalness: 0.22
+        });
+        const beigeRoofMat = new THREE.MeshStandardMaterial({
+          map: makeRibTex('#dfdac5', 'rgba(80, 76, 62, 0.22)', 'rgba(255, 253, 245, 0.26)', 16, 5, 1),
+          roughness: 0.46,
+          metalness: 0.28
+        });
+        const darkInnerRibMat = new THREE.MeshStandardMaterial({
+          map: makeRibTex('#41322a', 'rgba(18, 12, 9, 0.42)', 'rgba(110, 88, 74, 0.16)', 16, 4, 1),
+          roughness: 0.58,
+          metalness: 0.25
+        });
+        const ceilingSoffitMat = new THREE.MeshStandardMaterial({
+          map: makeRibTex('#ecece2', 'rgba(110, 110, 100, 0.2)', 'rgba(255, 255, 252, 0.24)', 16, 1, 5),
+          roughness: 0.62,
+          emissive: 0x4a4942,
+          emissiveIntensity: 0.48
+        });
+        const brownTrimMat = new THREE.MeshStandardMaterial({ color: 0x3f2f27, roughness: 0.48, metalness: 0.3 });
+        const donorBrickMat = new THREE.MeshStandardMaterial({ map: makeDonorBrickTex(), roughness: 0.86 });
+        const stageCapMat = new THREE.MeshStandardMaterial({ color: 0xcfcac0, roughness: 0.8 });
+        const foundConcreteMat = new THREE.MeshStandardMaterial({ color: 0xaeb2b5, roughness: 0.88 });
+        const stairWoodMat = new THREE.MeshStandardMaterial({ color: 0x7c6853, roughness: 0.86 });
+        const plaqueMat = new THREE.MeshStandardMaterial({ map: makePlaqueTex(), roughness: 0.6 });
+
+        const bg = new THREE.Group();
+        bg.position.set(105 * FT, 0, -72 * FT);
+
+        const bw = 28 * FT;       // 28 ft wide (East-West)
+        const bd = 20 * FT;       // 20 ft deep (North-South)
+        const hBase = 3.1 * FT;   // raised brick/concrete foundation height
+        const hDeck = 0.36 * FT;  // overhanging concrete stage slab cap
+        const yStage = hBase + hDeck;
+        const hOpen = 9.3 * FT;   // clear stage opening height
+        const ySoffit = yStage + hOpen;
+
+        // 1. Poured concrete foundation (visible on West, East, and North back walls) + Front red donor brick wall
+        addBox(bg, bw - 0.06, hBase, bd - 0.14, 0, hBase / 2, -0.04, foundConcreteMat);
+        addBox(bg, bw - 0.04, hBase, 0.12, 0, hBase / 2, bd / 2 - 0.08, donorBrickMat);
+        // Center 4-panel gray stone dedication plaque & front/side weatherproof outlet boxes
+        addBox(bg, 3.3 * FT, 2.35 * FT, 0.03, 0, hBase * 0.52, bd / 2 - 0.015, plaqueMat, false, true);
+        for (const ox of [-bw / 2 + 1.2 * FT, bw / 2 - 1.2 * FT]) {
+          addBox(bg, 0.11, 0.16, 0.04, ox, hBase * 0.72, bd / 2 - 0.01, plaqueMat, false, false);
+        }
+        addBox(bg, 0.16, 0.42, 0.34, bw / 2 + 0.05, hBase * 0.66, -bd * 0.18, foundConcreteMat);
+
+        // Overhanging concrete stage floor slab
+        addBox(bg, bw + 0.16, hDeck, bd + 0.16, 0, hBase + hDeck / 2, 0, stageCapMat);
+
+        // 2. Four dark-brown corner posts, open East/West side headers & braces, and full closed North back wall
+        const postW = 0.21;
+        for (const sx of [-bw / 2 + 0.12, bw / 2 - 0.12]) {
+          for (const sz of [-bd / 2 + 0.12, bd / 2 - 0.12]) {
+            addBox(bg, postW, hOpen, postW, sx, yStage + hOpen / 2, sz, brownTrimMat);
+          }
+          // Open-side top header beam + subtle corner knee braces
+          addBox(bg, postW, 0.26, bd - 0.24, sx, ySoffit - 0.13, 0, brownTrimMat);
+          addStrut(bg,
+            new THREE.Vector3(sx, ySoffit - 0.72, bd / 2 - 0.18),
+            new THREE.Vector3(sx, ySoffit - 0.18, bd / 2 - 0.72),
+            0.12, 0.1, brownTrimMat
+          );
+          addStrut(bg,
+            new THREE.Vector3(sx, ySoffit - 0.72, -bd / 2 + 0.18),
+            new THREE.Vector3(sx, ySoffit - 0.18, -bd / 2 + 0.72),
+            0.12, 0.1, brownTrimMat
+          );
+        }
+        // Closed North back wall: dark brown vertical-ribbed stage interior + light beige vertical-ribbed exterior up to back roof eave
+        const hBackExt = hOpen + hDeck + 0.46 * FT;
+        addBox(bg, bw - 0.2, hOpen + 0.42 * FT, 0.08, 0, yStage + (hOpen + 0.42 * FT) / 2, -bd / 2 + 0.17, darkInnerRibMat);
+        addBox(bg, bw + 0.04, hBackExt, 0.09, 0, hBase + hBackExt / 2, -bd / 2 + 0.02, beigeSidingMat);
+        for (const sx of [-bw / 2 - 0.01, bw / 2 + 0.01]) {
+          addBox(bg, 0.1, hBackExt, 0.12, sx, hBase + hBackExt / 2, -bd / 2 + 0.02, brownTrimMat);
+        }
+
+        // 3. White ribbed ceiling soffit + 6 recessed circular stage downlights
+        const zBack = -bd / 2 - 0.18;
+        const zRidge = -0.3 * FT;
+        const zFrontTop = bd / 2 + 1.55 * FT;
+        const zFrontLip = bd / 2 + 2.15 * FT;
+        const yBackEave = ySoffit + 0.45 * FT;
+        const yRidge = ySoffit + 2.55 * FT;
+        const yFrontTop = ySoffit + 1.55 * FT;
+        const yFrontLip = ySoffit - 0.48 * FT;
+        const roofW = bw + 0.34;
+
+        const soffitD = (zFrontLip - 0.06) - (-bd / 2 + 0.12);
+        const soffitZ = ((zFrontLip - 0.06) + (-bd / 2 + 0.12)) / 2;
+        addBox(bg, bw + 0.06, 0.07, soffitD, 0, ySoffit + 0.035, soffitZ, ceilingSoffitMat);
+
+        for (const lx of [-7.5 * FT, 0, 7.5 * FT]) {
+          for (const lz of [-3.0 * FT, 3.6 * FT]) {
+            const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.016, 14), brownTrimMat);
+            bezel.position.set(lx, ySoffit - 0.004, lz);
+            bg.add(bezel);
+            const canBulb = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 0.02, 14), mats.bulbDay);
+            canBulb.position.set(lx, ySoffit - 0.008, lz);
+            bg.add(canBulb);
+            bulbMeshes.push(canBulb);
+          }
+        }
+        const bandNightLight = new THREE.PointLight(0xffd699, 14, 16, 1.45);
+        bandNightLight.position.set(105 * FT, ySoffit - 0.35, -72 * FT + 0.3);
+        nightLightsGroup.add(bandNightLight);
+
+        // 4. Beige standing-seam gable roof slopes + East/West beige gable ends + steep front beige mansard valance
+        const dzBack = zRidge - zBack, dyBack = yRidge - yBackEave;
+        const backSlope = new THREE.Mesh(new THREE.BoxGeometry(roofW, 0.08, Math.hypot(dzBack, dyBack) + 0.06), beigeRoofMat);
+        backSlope.position.set(0, (yBackEave + yRidge) / 2 + 0.03, (zBack + zRidge) / 2);
+        backSlope.rotation.x = -Math.atan2(dyBack, dzBack);
+        backSlope.castShadow = true;
+        backSlope.receiveShadow = true;
+        bg.add(backSlope);
+
+        const dzFront = zFrontTop - zRidge, dyFront = yRidge - yFrontTop;
+        const frontSlope = new THREE.Mesh(new THREE.BoxGeometry(roofW, 0.08, Math.hypot(dzFront, dyFront) + 0.06), beigeRoofMat);
+        frontSlope.position.set(0, (yRidge + yFrontTop) / 2 + 0.03, (zRidge + zFrontTop) / 2);
+        frontSlope.rotation.x = Math.atan2(dyFront, dzFront);
+        frontSlope.castShadow = true;
+        frontSlope.receiveShadow = true;
+        bg.add(frontSlope);
+
+        // Ridge cap
+        addBox(bg, roofW + 0.02, 0.07, 0.18, 0, yRidge + 0.055, zRidge, beigeRoofMat);
+
+        // Steep canted front beige ribbed mansard awning skirt + dark brown trim framing
+        const dzMansard = zFrontLip - zFrontTop, dyMansard = yFrontTop - yFrontLip;
+        const lenMansard = Math.hypot(dzMansard, dyMansard);
+        const mansard = new THREE.Mesh(new THREE.BoxGeometry(roofW, lenMansard, 0.075), beigeSidingMat);
+        mansard.position.set(0, (yFrontTop + yFrontLip) / 2, (zFrontTop + zFrontLip) / 2);
+        mansard.rotation.x = -Math.atan2(dzMansard, dyMansard);
+        mansard.castShadow = true;
+        mansard.receiveShadow = true;
+        bg.add(mansard);
+        // Dark brown top/bottom mansard flashing & angled end trim caps
+        addBox(bg, roofW + 0.04, 0.065, 0.09, 0, yFrontTop + 0.03, zFrontTop + 0.01, brownTrimMat);
+        addBox(bg, roofW + 0.04, 0.06, 0.09, 0, yFrontLip + 0.02, zFrontLip + 0.01, brownTrimMat);
+        for (const sx of [-roofW / 2 + 0.03, roofW / 2 - 0.03]) {
+          addStrut(bg,
+            new THREE.Vector3(sx, yFrontTop + 0.03, zFrontTop + 0.02),
+            new THREE.Vector3(sx, yFrontLip + 0.02, zFrontLip + 0.02),
+            0.08, 0.09, brownTrimMat
+          );
+        }
+
+        // West & East beige gable end siding panels above the open sides
+        const gableShape = new THREE.Shape();
+        gableShape.moveTo(-zBack, ySoffit - 0.02);
+        gableShape.lineTo(-zBack, yBackEave);
+        gableShape.lineTo(-zRidge, yRidge + 0.02);
+        gableShape.lineTo(-zFrontTop, yFrontTop);
+        gableShape.lineTo(-zFrontLip, yFrontLip + 0.02);
+        gableShape.lineTo(-zFrontLip, ySoffit - 0.02);
+        gableShape.closePath();
+        const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.07, bevelEnabled: false });
+        for (const gx of [-bw / 2 - 0.035, bw / 2 - 0.035]) {
+          const gableMesh = new THREE.Mesh(gableGeo, beigeSidingMat);
+          gableMesh.rotation.y = Math.PI / 2;
+          gableMesh.position.x = gx;
+          gableMesh.castShadow = true;
+          gableMesh.receiveShadow = true;
+          bg.add(gableMesh);
+        }
+
+        // 5. West-Side (Caboose-side) Wooden Stairs, Top Landing & Handrails
+        const stairW = 3.3 * FT;
+        const stairX = -bw / 2 - stairW / 2 - 0.04;
+        const zLandBack = -1.6 * FT;
+        const zLandFront = 2.2 * FT;
+        const zStairBot = bd / 2 - 0.3 * FT;
+        const yLand = yStage - 0.04;
+        // Landing deck + 4 corner support legs
+        addBox(bg, stairW, 0.08, zLandFront - zLandBack, stairX, yLand, (zLandBack + zLandFront) / 2, stairWoodMat);
+        for (const lx of [stairX - stairW / 2 + 0.07, stairX + stairW / 2 - 0.07]) {
+          for (const lz of [zLandBack + 0.07, zLandFront - 0.07]) {
+            addBox(bg, 0.1, yLand, 0.1, lx, yLand / 2, lz, stairWoodMat);
+          }
+        }
+        // 6 wooden stair treads + angled side stringers
+        const steps = 6;
+        for (let s = 1; s <= steps; s++) {
+          const t = s / (steps + 1);
+          const sz = THREE.MathUtils.lerp(zStairBot, zLandFront, t);
+          const sy = yLand * t;
+          addBox(bg, stairW - 0.06, 0.065, 0.34, stairX, sy, sz, stairWoodMat);
+        }
+        for (const sx of [stairX - stairW / 2 + 0.05, stairX + stairW / 2 - 0.05]) {
+          addStrut(bg,
+            new THREE.Vector3(sx, 0.06, zStairBot + 0.12),
+            new THREE.Vector3(sx, yLand - 0.02, zLandFront),
+            0.07, 0.18, stairWoodMat
+          );
+        }
+        // Outer & back wooden handrails + balusters
+        const railH = 2.95 * FT;
+        const outerX = stairX - stairW / 2 + 0.06;
+        addBox(bg, 0.09, railH + 0.04, 0.09, outerX, (railH + 0.04) / 2, zStairBot, stairWoodMat);
+        addBox(bg, 0.09, yLand + railH + 0.04, 0.09, outerX, (yLand + railH + 0.04) / 2, zLandFront, stairWoodMat);
+        addBox(bg, 0.09, yLand + railH + 0.04, 0.09, outerX, (yLand + railH + 0.04) / 2, zLandBack + 0.06, stairWoodMat);
+        addStrut(bg,
+          new THREE.Vector3(outerX, railH, zStairBot),
+          new THREE.Vector3(outerX, yLand + railH, zLandFront),
+          0.07, 0.08, stairWoodMat
+        );
+        addStrut(bg,
+          new THREE.Vector3(outerX, yLand + railH, zLandFront),
+          new THREE.Vector3(outerX, yLand + railH, zLandBack + 0.06),
+          0.07, 0.08, stairWoodMat
+        );
+        addStrut(bg,
+          new THREE.Vector3(outerX, yLand + railH, zLandBack + 0.06),
+          new THREE.Vector3(stairX + stairW / 2 - 0.04, yLand + railH, zLandBack + 0.06),
+          0.07, 0.08, stairWoodMat
+        );
+        for (let b = 1; b <= 6; b++) {
+          const t = b / 7;
+          const bz = THREE.MathUtils.lerp(zStairBot, zLandFront, t);
+          const by = yLand * t;
+          addBox(bg, 0.045, railH, 0.045, outerX, by + railH / 2, bz, stairWoodMat, false, false);
+        }
+        for (let b = 1; b <= 4; b++) {
+          const bz = THREE.MathUtils.lerp(zLandFront, zLandBack + 0.06, b / 5);
+          addBox(bg, 0.045, railH, 0.045, outerX, yLand + railH / 2, bz, stairWoodMat, false, false);
+        }
+
+        parkGroup.add(bg);
+      }
     }
 
     // 7d. Park Concession / Restroom Building at (+105 ft, +15 ft) with West Covered Porch
