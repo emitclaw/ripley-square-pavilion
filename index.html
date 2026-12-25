@@ -220,6 +220,64 @@
       border-block-start: 1px solid var(--border);
     }
 
+    .copy-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    #copy-link svg {
+      inline-size: 0.92rem;
+      block-size: 0.92rem;
+      flex: none;
+    }
+    #copy-link .icon-check {
+      display: none;
+    }
+    #copy-link[data-copied] {
+      background: var(--accent-bg);
+      color: var(--accent-strong);
+      border-color: var(--accent);
+    }
+    #copy-link[data-copied] .icon-link {
+      display: none;
+    }
+    #copy-link[data-copied] .icon-check {
+      display: inline;
+    }
+    #copy-link[data-failed] {
+      border-color: #f07167;
+      color: #ffb4ab;
+    }
+    .copy-tip {
+      position: absolute;
+      inset-block-end: calc(100% + 8px);
+      inset-inline-start: 50%;
+      transform: translateX(-50%);
+      background: var(--panel-solid);
+      border: 1px solid var(--accent);
+      color: var(--accent-strong);
+      padding: 0.24rem 0.58rem;
+      border-radius: 6px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+    #copy-link[data-failed] + .copy-tip {
+      border-color: #f07167;
+      color: #ffb4ab;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .copy-tip {
+        transition: opacity 0.15s ease;
+      }
+    }
+    #copy-link:is([data-copied], [data-failed]) + .copy-tip {
+      opacity: 1;
+    }
+
     /* 3D Floating Landmark Labels */
     #labels-layer {
       position: fixed;
@@ -342,6 +400,20 @@
         <div class="tool-group" role="group" aria-label="Landmark labels">
           <button type="button" id="tog-labels" aria-pressed="true" title="Toggle floating 3D landmark labels">Labels</button>
         </div>
+        <span role="separator" aria-orientation="vertical"></span>
+        <span class="copy-wrap">
+          <button type="button" id="copy-link" title="Copy a direct URL to this exact camera angle and settings">
+            <svg class="icon-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+            </svg>
+            <svg class="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            <span>Copy View Link</span>
+          </button>
+          <span class="copy-tip" id="copy-tip" role="status"></span>
+        </span>
       </div>
     </footer>
   </div>
@@ -1499,12 +1571,63 @@
     // =========================================================================
     let activeMode = 'orbit'; // 'orbit' | 'walk'
     let showLabels = true;
+    let currentSetup = 'picnic';
+    let isNightMode = false;
+    let urlSyncReady = false;
+    let urlSyncTimer = 0;
     const EYE_H = 5.65 * FT; // 5'8" human eye height!
 
     const walkPos = new THREE.Vector3(-155 * FT, EYE_H, -6 * FT);
     let walkYaw = Math.PI / 2; // facing +X (straight East into Ripley Square & Pavilion!)
     let walkPitch = 0.02;
     let walkTween = null;
+
+    const fmtNum = (n, d = 2) => String(Number(n.toFixed(d)));
+
+    function buildShareUrl() {
+      const url = new URL(window.location.href);
+      const sp = url.searchParams;
+      for (const k of ['mode', 'x', 'y', 'z', 'tx', 'ty', 'tz', 'yaw', 'pitch', 'setup', 'light', 'labels']) {
+        sp.delete(k);
+      }
+      sp.set('mode', activeMode);
+      if (activeMode === 'walk') {
+        const wx = walkTween ? walkTween.endX : walkPos.x;
+        const wz = walkTween ? walkTween.endZ : walkPos.z;
+        sp.set('x', fmtNum(wx, 2));
+        sp.set('z', fmtNum(wz, 2));
+        sp.set('yaw', fmtNum(walkYaw, 4));
+        sp.set('pitch', fmtNum(walkPitch, 4));
+      } else {
+        sp.set('x', fmtNum(camera.position.x, 2));
+        sp.set('y', fmtNum(camera.position.y, 2));
+        sp.set('z', fmtNum(camera.position.z, 2));
+        sp.set('tx', fmtNum(controls.target.x, 2));
+        sp.set('ty', fmtNum(controls.target.y, 2));
+        sp.set('tz', fmtNum(controls.target.z, 2));
+      }
+      sp.set('setup', currentSetup);
+      sp.set('light', isNightMode ? 'night' : 'day');
+      sp.set('labels', showLabels ? '1' : '0');
+      return url.toString();
+    }
+
+    function syncUrlNow() {
+      clearTimeout(urlSyncTimer);
+      const nextUrl = buildShareUrl();
+      try {
+        window.history.replaceState(null, '', nextUrl);
+      } catch {
+        // Ignore restricted history contexts (e.g., sandboxed file:// frames)
+      }
+      return nextUrl;
+    }
+
+    function scheduleUrlSync(delayMs = 300) {
+      if (!urlSyncReady) return;
+      clearTimeout(urlSyncTimer);
+      urlSyncTimer = setTimeout(syncUrlNow, delayMs);
+    }
 
     // Ground target indicator ring for Walk Mode click/tap-to-walk
     const walkRing = new THREE.Mesh(
@@ -1567,6 +1690,7 @@
         camera.updateProjectionMatrix();
         hintEl.textContent = 'Walk Mode: Click/tap ground to walk there • Drag to look around • W/A/S/D or Arrows to step';
       }
+      scheduleUrlSync(60);
     }
 
     btnOrbit.addEventListener('click', () => setMode('orbit'));
@@ -1589,6 +1713,7 @@
         controls.target.copy(t);
         controls.update();
       }
+      scheduleUrlSync(60);
       announce(`Jumped to ${label}`);
     }
 
@@ -1609,6 +1734,7 @@
       walkPos.set(-18 * FT, EYE_H, -3 * FT);
       walkYaw = Math.PI / 2;
       walkPitch = 0.16;
+      scheduleUrlSync(60);
       announce('Standing inside the 50-foot pavilion');
     });
     document.getElementById('view-loco').addEventListener('click', () => {
@@ -1619,7 +1745,8 @@
       camera.position.set(-145 * FT, 145 * FT, 155 * FT);
       controls.target.set(18 * FT, 4 * FT, -8 * FT);
       controls.update();
-      announce('Aerial bird’s-eye view of Ripley Square');
+      scheduleUrlSync(60);
+      announce("Aerial bird's-eye view of Ripley Square");
     });
 
     // Interior Setup Switcher ('picnic' | 'empty' | 'chairs' | 'tree')
@@ -1630,10 +1757,13 @@
       tree: document.getElementById('setup-tree')
     };
     function setInteriorSetup(key) {
+      if (!Object.hasOwn(setupGroups, key)) return;
+      currentSetup = key;
       for (const [k, grp] of Object.entries(setupGroups)) {
         grp.visible = (k === key);
         setupButtons[k].setAttribute('aria-pressed', String(k === key));
       }
+      scheduleUrlSync(60);
     }
     for (const [k, btn] of Object.entries(setupButtons)) {
       btn.addEventListener('click', () => setInteriorSetup(k));
@@ -1643,12 +1773,13 @@
     const btnDay = document.getElementById('light-day');
     const btnNight = document.getElementById('light-night');
     function setLighting(isNight) {
-      btnDay.setAttribute('aria-pressed', String(!isNight));
-      btnNight.setAttribute('aria-pressed', String(isNight));
-      nightLightsGroup.visible = isNight;
-      dayCeilingBounce.visible = !isNight;
+      isNightMode = Boolean(isNight);
+      btnDay.setAttribute('aria-pressed', String(!isNightMode));
+      btnNight.setAttribute('aria-pressed', String(isNightMode));
+      nightLightsGroup.visible = isNightMode;
+      dayCeilingBounce.visible = !isNightMode;
 
-      if (isNight) {
+      if (isNightMode) {
         scene.background.copy(SKY_NIGHT);
         scene.fog.color.copy(SKY_NIGHT);
         hemiLight.intensity = 0.22;
@@ -1670,16 +1801,125 @@
         mats.streetWindow.emissive.setHex(0x000000);
         bulbMeshes.forEach((b) => { b.material = mats.bulbDay; });
       }
+      scheduleUrlSync(60);
     }
     btnDay.addEventListener('click', () => setLighting(false));
     btnNight.addEventListener('click', () => setLighting(true));
 
     // Floating Labels Toggle
     const btnLabels = document.getElementById('tog-labels');
-    btnLabels.addEventListener('click', () => {
-      showLabels = !showLabels;
+    function setLabelsVisible(visible) {
+      showLabels = Boolean(visible);
       btnLabels.setAttribute('aria-pressed', String(showLabels));
       labelsLayer.style.display = showLabels ? 'block' : 'none';
+      scheduleUrlSync(60);
+    }
+    btnLabels.addEventListener('click', () => setLabelsVisible(!showLabels));
+
+    // Restore exact angle and settings from URL query parameters (?mode=...&setup=...&light=...&labels=...)
+    function applyStateFromUrl() {
+      const sp = new URL(window.location.href).searchParams;
+      const setup = sp.get('setup');
+      if (setup && Object.hasOwn(setupGroups, setup)) setInteriorSetup(setup);
+
+      const light = sp.get('light');
+      if (light === 'night' || light === 'day') setLighting(light === 'night');
+
+      const labels = sp.get('labels');
+      if (labels === '0' || labels === '1') setLabelsVisible(labels === '1');
+
+      const num = (key) => {
+        const raw = sp.get(key);
+        if (raw === null || raw.trim() === '') return null;
+        const n = Number(raw);
+        return Number.isFinite(n) ? n : null;
+      };
+
+      const mode = sp.get('mode');
+      if (mode === 'walk') {
+        setMode('walk', true);
+        const x = num('x'), z = num('z'), yaw = num('yaw'), pitch = num('pitch');
+        if (x !== null && z !== null) {
+          walkPos.set(
+            THREE.MathUtils.clamp(x, -215 * FT, 330 * FT),
+            EYE_H,
+            THREE.MathUtils.clamp(z, -175 * FT, 175 * FT)
+          );
+        }
+        if (yaw !== null) walkYaw = yaw;
+        if (pitch !== null) walkPitch = THREE.MathUtils.clamp(pitch, -1.15, 1.25);
+        camera.position.copy(walkPos);
+        camera.lookAt(
+          walkPos.x + Math.sin(walkYaw) * Math.cos(walkPitch),
+          walkPos.y + Math.sin(walkPitch),
+          walkPos.z + Math.cos(walkYaw) * Math.cos(walkPitch)
+        );
+      } else if (mode === 'orbit' || sp.has('tx') || sp.has('y')) {
+        setMode('orbit', true);
+        const x = num('x'), y = num('y'), z = num('z');
+        const tx = num('tx'), ty = num('ty'), tz = num('tz');
+        if (x !== null && y !== null && z !== null) camera.position.set(x, Math.max(0.2, y), z);
+        if (tx !== null && ty !== null && tz !== null) controls.target.set(tx, ty, tz);
+        controls.update();
+      }
+    }
+
+    applyStateFromUrl();
+    urlSyncReady = true;
+    controls.addEventListener('change', () => scheduleUrlSync(300));
+    window.addEventListener('popstate', () => {
+      urlSyncReady = false;
+      applyStateFromUrl();
+      urlSyncReady = true;
+    });
+
+    // Copy View Link button (Async Clipboard API + legacy fallback + accessible status bubble)
+    const btnCopyLink = document.getElementById('copy-link');
+    const copyTip = document.getElementById('copy-tip');
+    let copyTipTimer = 0;
+    let lastCopyAnnouncement = '';
+
+    function legacyCopyText(text) {
+      const prevFocus = document.activeElement;
+      const field = Object.assign(document.createElement('textarea'), { value: text });
+      field.setAttribute('readonly', '');
+      field.style.cssText = 'position:fixed;inset-block-start:0;opacity:0';
+      document.body.append(field);
+      field.select();
+      try {
+        return document.execCommand('copy');
+      } finally {
+        field.remove();
+        prevFocus?.focus({ preventScroll: true });
+      }
+    }
+
+    function reportCopyStatus(ok) {
+      clearTimeout(copyTipTimer);
+      btnCopyLink.removeAttribute('data-copied');
+      btnCopyLink.removeAttribute('data-failed');
+      let message = ok ? 'Link copied!' : 'Copy failed';
+      if (message === lastCopyAnnouncement) message += '\u00A0';
+      lastCopyAnnouncement = message;
+      copyTip.textContent = '';
+      void btnCopyLink.offsetWidth;
+      btnCopyLink.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+      requestAnimationFrame(() => { copyTip.textContent = message; });
+      copyTipTimer = setTimeout(() => {
+        btnCopyLink.removeAttribute('data-copied');
+        btnCopyLink.removeAttribute('data-failed');
+        copyTip.textContent = '';
+      }, 2200);
+    }
+
+    btnCopyLink.addEventListener('click', async () => {
+      const shareUrl = syncUrlNow();
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        reportCopyStatus(true);
+      } catch {
+        reportCopyStatus(legacyCopyText(shareUrl));
+      }
     });
 
     // Pointer Drag Look (Street-View grab direction) + Click/Tap Ground to Walk
@@ -1779,6 +2019,7 @@
       const radPerPx = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5))) / minDim;
       walkYaw += dx * radPerPx;
       walkPitch = THREE.MathUtils.clamp(walkPitch + dy * radPerPx, -1.15, 1.25);
+      scheduleUrlSync(300);
     });
 
     renderer.domElement.addEventListener('pointerup', (e) => {
@@ -1800,6 +2041,7 @@
             walkPos.z = pt.z;
             walkTween = null;
             walkRing.visible = false;
+            scheduleUrlSync(100);
           } else {
             walkTween = {
               startX: walkPos.x,
@@ -1891,6 +2133,7 @@
           if (moveRight) { walkPos.x += rightX * speed; walkPos.z += rightZ * speed; }
           walkPos.x = THREE.MathUtils.clamp(walkPos.x, -215 * FT, 330 * FT);
           walkPos.z = THREE.MathUtils.clamp(walkPos.z, -175 * FT, 175 * FT);
+          scheduleUrlSync(300);
         } else if (walkTween) {
           walkTween.elapsed += dt;
           const t = Math.min(1, walkTween.elapsed / walkTween.duration);
@@ -1902,6 +2145,7 @@
           if (t >= 1) {
             walkTween = null;
             walkRing.visible = false;
+            scheduleUrlSync(100);
           }
         }
 
